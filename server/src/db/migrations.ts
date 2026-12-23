@@ -271,6 +271,16 @@ CREATE TABLE IF NOT EXISTS object_agents (
       addColumn(db, 'dispatches', 'read_at INTEGER');
     },
   },
+  {
+    version: 10, name: 'claude-cli-options',
+    up(db) {
+      // Settings of a Claude Code agent passed as flags of `claude -p`: autocompact size, spending limit per turn and fallback model.
+      // Empty (0 for the limit) means the flag is not passed, which is what every existing agent keeps.
+      addColumn(db, 'agents', "autocompact TEXT NOT NULL DEFAULT ''");
+      addColumn(db, 'agents', 'max_budget_usd REAL NOT NULL DEFAULT 0');
+      addColumn(db, 'agents', "fallback_model TEXT NOT NULL DEFAULT ''");
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -30,6 +30,9 @@ export function validateAgentInput(p: Body, partial = false): AgentInput {
   checkFolder(p.cwd);
   if (p.browser !== undefined && typeof p.browser !== 'boolean') throw bad('browser must be true or false');
   if (p.effort !== undefined && (typeof p.effort !== 'string' || p.effort.length > 24)) throw bad('effort must be text');
+  if (p.autocompact !== undefined && p.autocompact !== null && typeof p.autocompact !== 'string' && typeof p.autocompact !== 'number') throw bad('autocompact must be text');
+  if (p.max_budget_usd !== undefined && p.max_budget_usd !== null && p.max_budget_usd !== '' && typeof p.max_budget_usd !== 'number') throw bad('max_budget_usd must be a number');
+  if (p.fallback_model !== undefined && p.fallback_model !== null && (typeof p.fallback_model !== 'string' || p.fallback_model.length > 100)) throw bad('fallback_model must be a model id');
   if (p.colony_id && (typeof p.colony_id !== 'string' || !colonies.get(p.colony_id))) throw bad('That colony no longer exists');
   return p as AgentInput;
 }

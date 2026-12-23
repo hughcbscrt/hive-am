@@ -55,6 +55,12 @@ export interface Agent {
   colony_id: string | null;
   /** Claude only: lets the agent drive the person's Chrome through the Claude in Chrome extension (`--chrome`). Off unless the person turns it on. */
   browser: boolean;
+  /** Claude only: context size at which the conversation compacts (`--autocompact`): '' is the CLI's default, else 'auto' or a number of tokens as digits. */
+  autocompact: string;
+  /** Claude only: spending limit of each turn in USD (`--max-budget-usd`). 0 is no limit. */
+  max_budget_usd: number;
+  /** Claude only: the model a turn falls back to when the main one is overloaded (`--fallback-model`). '' is none. */
+  fallback_model: string;
   /** Fields where this agent ignores its colony and uses its own value. */
   overrides: InheritField[];
   /** What actually runs: own values merged with the colony's according to inherit/overrides. */

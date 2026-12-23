@@ -60,7 +60,7 @@ const { connections, threads, threadMessages } = await import('../src/connection
 const { objectsStore } = await import('../src/objects/store.js');
 check(db.pragma('user_version', { simple: true }) === SCHEMA_VERSION, `it is now at version ${SCHEMA_VERSION}`);
 const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
-check(['colony_id', 'overrides', 'session_cwd', 'instr_hash', 'browser', 'cloned_from', 'effort'].every((c) => cols('agents').includes(c)) && cols('agent_types').includes('effort'), 'agents gained its later columns');
+check(['colony_id', 'overrides', 'session_cwd', 'instr_hash', 'browser', 'cloned_from', 'effort', 'autocompact', 'max_budget_usd', 'fallback_model'].every((c) => cols('agents').includes(c)) && cols('agent_types').includes('effort'), 'agents gained its later columns');
 check(['kind', 'from_id', 'task'].every((c) => cols('agent_sessions').includes(c)) && cols('dispatches').includes('session_id'), 'sessions and dispatches gained theirs');
 check(['muted', 'seen_id'].every((c) => cols('threads').includes(c)) && cols('thread_messages').includes('files'), 'threads gained theirs');
 check(cols('agent_wakeups').includes('req_id') && cols('agent_schedules').includes('req_name'), 'wake-ups and schedules gained theirs');
@@ -80,6 +80,9 @@ check(skills.get('default-objects')?.name === 'Colony resources', 'the bundled s
 check(types.get('t1')?.skill_ids.join() === 's1', 'a type keeps its skills');
 const a1 = agents.get('a1')!;
 check(a1.name === 'alpha' && a1.cwd === '/tmp/a' && a1.skill_ids.length === 2 && a1.worker_ids.join() === 'a2' && a1.overrides.length === 0, 'an agent keeps its fields, skills and workers');
+check(a1.autocompact === '' && a1.max_budget_usd === 0 && a1.fallback_model === '' && agents.get('a2')!.max_budget_usd === 0, 'an old agent has no autocompact, spending limit or fallback model');
+const { claudeOptionArgs } = await import('../src/claude-options.js');
+check(claudeOptionArgs(a1).length === 0, 'so its turns get no new flag');
 check(a1.status === 'idle', 'an agent left running by the old process is idle again');
 check(agents.sessions('a1')[0]?.session_id === 'sess-1' && agents.sessions('a1')[0]?.kind === 'direct', 'its session pointer survives with the default kind');
 check(dispatches.recent()[0]?.status === 'interrupted', 'a dispatch left running is marked interrupted');
@@ -98,7 +101,7 @@ const rowsBefore = JSON.stringify(db.prepare('SELECT * FROM agents').all());
 db.pragma('user_version = 0'); migrate(db);   // as if the version mark were lost: every migration must be a harmless no-op
 check(JSON.stringify(db.prepare('SELECT * FROM agents').all()) === rowsBefore && skills.list().length === 3, 're-running every migration over live data changes nothing');
 const mem = new Database(':memory:');
-check(migrate(mem).join() === '1,2,3,4,5,6,7,8,9' && mem.pragma('user_version', { simple: true }) === SCHEMA_VERSION, 'a fresh database is built by the same migrations');
+check(migrate(mem).join() === '1,2,3,4,5,6,7,8,9,10' && mem.pragma('user_version', { simple: true }) === SCHEMA_VERSION, 'a fresh database is built by the same migrations');
 check(mem.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_dispatches_created'").get() !== undefined && !!db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_dispatches_created'").get(), 'the dispatch index exists in a fresh and in an upgraded database');
 const tablesOf = (d: Database.Database) => (d.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[]).map((r) => r.name).filter((n) => n !== 'sqlite_sequence').join();
 check(tablesOf(mem) === tablesOf(db), 'fresh and migrated databases have the same tables');
