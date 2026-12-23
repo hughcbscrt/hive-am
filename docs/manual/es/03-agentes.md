@@ -79,7 +79,7 @@ Si eliges una colonia que comparte algo, aparece una fila por cada valor heredab
 
 Elige uno de los cuatro: **Claude Code**, **OpenCode**, **Kiro** o **Cursor**. Cada tarjeta indica si el CLI está instalado en tu máquina. Cursor necesita `cursor-agent` instalado y con la sesión iniciada (`cursor-agent login`); un plan gratuito de Cursor solo ejecuta el modelo `auto`, que es con el que empieza un agente nuevo de Cursor.
 
-El campo **Modelo** es un selector con búsqueda: "Predeterminado del CLI" (lo elige el CLI), los modelos que lista el CLI, o cualquier id que escribas a mano ("Usar «id»").
+El campo **Modelo** es un selector con búsqueda: "Predeterminado del CLI" (lo elige el CLI), los modelos que lista el CLI, o cualquier id que escribas a mano ("Usar «id»"). En Claude Code la lista es la que el propio Claude Code guarda para tu cuenta, así que los modelos nuevos aparecen solos sin actualizar hive-am: primero los alias (`opus`, `sonnet`, `haiku`, que siempre apuntan al más reciente), luego los modelos actuales y después los anteriores. Si Claude Code todavía no guardó esa lista (por ejemplo, nunca lo has corrido en esta máquina), hive-am muestra una lista fija. Un modelo que ya tengas guardado sigue funcionando aunque ya no aparezca en la lista.
 
 ### Esfuerzo de razonamiento
 
