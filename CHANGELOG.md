@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-23
+
 ### Changed
 
 - **Claude models come from Claude Code's own list.** The model selector for Claude Code agents used to offer a fixed list that went stale with every new release. hive-am now reads the catalog Claude Code keeps for your account (the newest `*-cc.json` in `~/.claude/cache/model-catalog/`, or under `$CLAUDE_CONFIG_DIR`): the aliases `opus`, `sonnet` and `haiku` first (and `fable` when the catalog defines it), then the current models and then older ones, with their own names, leaving out deprecated and disabled ones. The file is checked on every request and parsed again only when it changes, so new models show up without restarting hive-am or waiting for the 10-minute cache. When the file is missing or cannot be read, a refreshed fixed list is used (now with `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6` and `claude-haiku-5-5`). Models already saved on agents are not touched and keep working. Tested in the new `test-claude-models.ts` (no model).
@@ -355,7 +357,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/hughcbscrt/hive-am/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/hughcbscrt/hive-am/compare/v1.12.1...v1.13.0
 [1.12.1]: https://github.com/hughcbscrt/hive-am/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/hughcbscrt/hive-am/compare/v1.11.0...v1.12.0
