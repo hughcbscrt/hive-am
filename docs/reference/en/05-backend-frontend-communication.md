@@ -44,7 +44,7 @@ Browser ── direct WebSocket ──▶ ws://<hostname>:4400/ws
 |---|---|
 | `GET /api/health` | `{ ok: true }` |
 | `GET /api/providers` | `[{ id, label, installed, version }]`. Runs `<cli> --version` (max. 8 s). 60 s cache. |
-| `GET /api/providers/:p/models` | `[{ id, label }]`. 10-minute cache per provider. It may return `[]` if the CLI did not list models. |
+| `GET /api/providers/:p/models` | `[{ id, label }]`. 10-minute cache per provider. It may return `[]` if the CLI did not list models. Claude skips the cache: it reads Claude Code's model catalog again whenever the file changes, and falls back to a fixed list, so it is never `[]`. |
 
 ### Agents
 

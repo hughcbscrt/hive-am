@@ -191,7 +191,7 @@ There is no test framework: `server/scripts/test-*.ts` are standalone scripts (2
 | `skills/defaults.ts` | The ten skills that ship with hive-am (`skills.seedDefaults` creates them only once); see [7.3](07-agents-types-skills-colonies.md#73-skills). |
 | `skills/notebook.ts` | A notebook with readers (an agent and its clones share one): `notebooks` and `notebook_readers` tables, limits, notes without duplicates, credential rejection and versions. |
 | `connections/*` | External connections (Telegram): adapter, message router, groups, silence and channel tools; see [document 14](14-external-connections.md). |
-| `models.ts` | Models available per provider; 10-minute cache. |
+| `models.ts` | Models available per provider; 10-minute cache. Claude's come from Claude Code's own catalog file, read again when it changes, with a fixed fallback list. |
 | `pricing.ts` | Price table per family (opus/sonnet/haiku) and usage-sum utilities. |
 | `stats.ts` | `sessionStats(messages)`: totals of tokens, cost, tools, models and a per-turn timeline. |
 | `git/ops.ts` | History, branches and the actions that write (commit, pull, push, fetch, switch, merge); see [document 13](13-changes-explorer-git.md#138-git-actions-and-history). |

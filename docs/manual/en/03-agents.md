@@ -79,7 +79,7 @@ If you choose a colony that shares something, a row appears for each inheritable
 
 Choose one of the four: **Claude Code**, **OpenCode**, **Kiro** or **Cursor**. Each card shows whether the CLI is installed on your machine. Cursor needs `cursor-agent` installed and signed in (`cursor-agent login`); a free Cursor plan only runs the `auto` model, which is what a new Cursor agent starts with.
 
-The **Model** field is a searchable selector: "CLI default" (the CLI picks), the models the CLI lists, or any id you type by hand ("Use “id”").
+The **Model** field is a searchable selector: "CLI default" (the CLI picks), the models the CLI lists, or any id you type by hand ("Use “id”"). For Claude Code the list is the one Claude Code itself keeps for your account, so new models appear on their own without updating hive-am: first the aliases (`opus`, `sonnet`, `haiku`, which always point to the latest), then the current models and then older ones. If Claude Code has not saved that list yet (for example, you never ran it on this machine), hive-am shows a fixed list instead. A model you already saved keeps working even if it is no longer listed.
 
 ### Reasoning effort
 

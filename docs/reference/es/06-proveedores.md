@@ -197,11 +197,11 @@ Los lectores de historial **ocultan** estos bloques al mostrar el chat (ver [doc
 
 **Instalación** (`GET /api/providers`): ejecuta `claude --version`, `opencode --version`, `kiro-cli --version`, `cursor-agent --version` (máx. 8 s cada uno). Si fallan → `installed: false`. Resultado cacheado 60 s. La interfaz muestra "● installed" / "● not found" en el selector de proveedor.
 
-**Modelos** (`server/src/models.ts`, caché 10 min, solo se cachean resultados no vacíos):
+**Modelos** (`server/src/models.ts`, caché 10 min, solo se cachean resultados no vacíos; Claude no usa esa caché, ver su fila):
 
 | Proveedor | Fuente |
 |---|---|
-| Claude | Lista fija: `opus`, `sonnet`, `haiku`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001` |
+| Claude | El catálogo propio de Claude Code: el `*-cc.json` más reciente de `~/.claude/cache/model-catalog/` (`$CLAUDE_CONFIG_DIR/cache/model-catalog/` si está definida; `*.badges.json` se ignora). Primero los alias `opus`, `sonnet`, `haiku` (y `fable` cuando el catálogo lo define en `provider_alias_targets`), luego los modelos `main` y después el resto, con su `name` como etiqueta; los `deprecated` y `disabled` se omiten. En cada petición se revisa el mtime del archivo y solo se vuelve a leer cuando cambia, así que los modelos nuevos aparecen sin reiniciar hive-am. Si el archivo no existe, no se puede leer o no tiene ningún modelo usable, se usa una lista fija: los tres alias, `claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-4-5-20251001`. Nunca queda vacía. |
 | OpenCode | Salida de `opencode models` (se aceptan líneas con formato `proveedor/modelo`) |
 | Kiro | `kiro-cli chat --list-models --format json` |
 | Cursor | `cursor-agent --list-models` (líneas `<id> - <nombre>`; se quita la nota `(current, default)`) |
