@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-23
+
 ### Added
 
 - **Autocompact size, spending limit and fallback model for Claude Code agents.** The agent form (and the `colony_agent_*` tools) has three optional settings for Claude Code that become flags of `claude -p`: **Autocompact size** (`--autocompact`: Auto, or a size in tokens from 100k up to the model's context window), **Spending limit per turn** (`--max-budget-usd`, in USD) and **Fallback model** (`--fallback-model`, one model, not the same as the main one). Left at Default they pass nothing, so existing agents run exactly as before (migration 10). They are refused on other providers, cleared when the provider changes, not part of agent types and copied by clones. A turn stopped by its spending limit now says so, with the amount, instead of a generic error, and the conversation continues on the next message. The model shown for a turn is the one with the most tokens, so a fallback shows the model that did the work. Tested in `test-claude-args.ts` and the new `test-claude-options.ts` (no model).
@@ -365,7 +367,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/hughcbscrt/hive-am/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/hughcbscrt/hive-am/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/hughcbscrt/hive-am/compare/v1.12.1...v1.13.0
 [1.12.1]: https://github.com/hughcbscrt/hive-am/compare/v1.12.0...v1.12.1
