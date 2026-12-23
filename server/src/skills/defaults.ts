@@ -212,6 +212,7 @@ Ask the person, in one message, what you cannot know. Do not invent it:
 - What the colony is for: the project, the repository or folder, and what "done" means for its work.
 - Which roles it needs (for example: an analyst who writes the spec, a developer, a reviewer) and which one talks to the person (the orchestrator).
 - Provider and model per role, and the permission each one needs. Call \`colony_options\` to see which providers are installed, their models and the effort levels each model takes.
+- Claude Code agents also have \`autocompact\`, \`max_budget_usd\` (a spending limit per turn) and \`fallback_model\`. Leave them empty unless the person asks for them; \`colony_options\` says what each takes.
 - The rules of the product that never break (no secrets in commits, no work on \`main\`, no merging without a yes, ports that must not be touched).
 - Which resources it needs (a dev server, a database, a container) and who looks after them.
 Then write back the plan (names, roles, models, permissions, skills, resources) and wait for a yes before creating it.

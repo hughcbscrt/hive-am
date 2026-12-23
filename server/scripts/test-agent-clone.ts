@@ -32,7 +32,7 @@ skills.seedDefaults(DEFAULT_SKILLS);
 const dir = mkdtempSync(join(tmpdir(), 'clone-'));
 const colony = colonies.create({ name: 'clone-colony', color: '#2f8f5b', cwd: dir, permission: 'acceptEdits', system_prompt: '', skill_ids: [] } as any);
 const other = colonies.create({ name: 'clone-other', color: '#555555', cwd: '', permission: 'acceptEdits', system_prompt: '', skill_ids: [] } as any);
-const worker = agents.create({ name: 'helper', role: 'worker', provider: 'claude', model: '', cwd: dir } as any);
+const worker = agents.create({ name: 'helper', role: 'worker', provider: 'claude', model: 'opus', cwd: dir, autocompact: 'auto', max_budget_usd: 1.5, fallback_model: 'sonnet' } as any);
 const src = agents.create({
   name: 'Maggie', description: 'Reviews pull requests', role: 'orchestrator', provider: 'opencode', model: 'opencode/some-model', system_prompt: 'Be careful.',
   permission: 'bypassPermissions', cwd: dir, colony_id: colony.id, overrides: ['permission'], skill_ids: [NOTEBOOK_SKILL_ID, 's-custom'].filter((id) => id !== 's-custom'),
@@ -58,6 +58,7 @@ check(c.worker_ids.length === 1 && c.worker_ids[0] === worker.id, 'an orchestrat
 check(c.cloned_from === src.id && src.cloned_from === null && agents.get(src.id)!.cloned_from === null, 'the clone remembers the agent it was made from, and the source is not a clone');
 const w = cloneAgent(worker.id, { name: 'helper 2' });
 check(w.cloned_from === worker.id, 'also a clone of a worker');
+check(w.autocompact === 'auto' && w.max_budget_usd === 1.5 && w.fallback_model === 'sonnet', 'a clone of a Claude agent copies autocompact, spending limit and fallback model');
 check(w.worker_ids.length === 0, 'a worker has no team to copy');
 
 // ---- and nothing it did or is attached to ----
