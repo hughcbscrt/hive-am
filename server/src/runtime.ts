@@ -187,10 +187,17 @@ export function startDispatch(fromId: string, workerName: string, task: string, 
   const id = dispatches.start(from.id, worker.id, task, mode, origin);
   const done = sendTurn(worker.id, task, 'dispatch', from.id, id).then((res) => {
     // A no-op when the task was cancelled meanwhile: the aborted or skipped turn does not turn `cancelled` into `failed`.
-    dispatches.finish(id, res.ok ? 'done' : 'failed', res.text || res.error || '');
+    // A failed one keeps why it failed first (a spending limit, a crash), then whatever the worker had written before.
+    dispatches.finish(id, res.ok ? 'done' : 'failed', dispatchResult(res));
     return res;
   });
   return { id, worker, done };
+}
+
+/** What a finished delegation stores: the answer, or for a failed one the error followed by the partial output. A stopped one keeps what it wrote. */
+export function dispatchResult(res: TurnResult): string {
+  if (res.ok || !res.error || res.error === 'Stopped') return res.text || res.error || '';
+  return res.text ? `${res.error}\n\nPartial output:\n${res.text}` : res.error;
 }
 
 /** A delegation awaited to the end (the original blocking form, kept for callers that hold the request open). */
