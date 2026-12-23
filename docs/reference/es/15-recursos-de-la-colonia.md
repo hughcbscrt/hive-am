@@ -307,11 +307,11 @@ Un agente con la skill **Colony builder** (`default-colonies`, una de las skills
 
 | Herramienta | Qué hace |
 |---|---|
-| `colony_options` | Proveedores instalados, sus modelos y los niveles de esfuerzo que admite cada modelo; roles, permisos, campos heredables, cargas de skills y tipos de recurso. |
+| `colony_options` | Proveedores instalados, sus modelos y los niveles de esfuerzo que admite cada modelo, y para Claude Code qué admiten sus ajustes propios (`claude_options`); roles, permisos, campos heredables, cargas de skills y tipos de recurso. |
 | `colony_list`, `colony_get` | Todas las colonias (carpeta, permiso, agentes, skills) y una completa (prompt, `inherit`, skills con su carga). |
 | `colony_create`, `colony_update`, `colony_delete` | Crear una colonia (nombre, color, carpeta, permiso, prompt, skills, `inherit`); cambiarla (solo lo que se envía, y `agents` reemplaza sus miembros); borrarla (sus agentes se quedan, sin colonia). |
 | `colony_agent_list`, `colony_agent_get` | Todos los agentes (o los de una colonia) y uno completo: valores propios y efectivos, skills con su carga, workers, orquestadores, overrides. Sin ids de sesión. |
-| `colony_agent_create`, `colony_agent_update`, `colony_agent_delete` | Todos los campos del formulario de agente: proveedor, modelo, esfuerzo, permiso, carpeta, prompt, navegador, colonia, overrides, skills (`always` u `on_demand`) y, para un orquestador, workers. Un cambio toca solo lo que se envía; `skills`, `workers` y `overrides` reemplazan la lista completa. |
+| `colony_agent_create`, `colony_agent_update`, `colony_agent_delete` | Todos los campos del formulario de agente: proveedor, modelo, esfuerzo, permiso, carpeta, prompt, navegador, los ajustes de Claude Code `autocompact`, `max_budget_usd` y `fallback_model` (se rechazan en otro proveedor; cambiar el proveedor los vacía), colonia, overrides, skills (`always` u `on_demand`) y, para un orquestador, workers. Un cambio toca solo lo que se envía; `skills`, `workers` y `overrides` reemplazan la lista completa. |
 | `colony_skill_list` | Las skills que se pueden asignar: nombre, descripción, carga sugerida, uso. Aquí no se crean ni se editan skills. |
 | `colony_resource_list`, `colony_resource_get` | Los recursos de todas las colonias (o de una): tipo, colonia, estado, administrador; `get` agrega la configuración, enmascarada. |
 | `colony_resource_create`, `colony_resource_update`, `colony_resource_delete` | Servidores, Docker, HTTP, bases de datos y clústeres (miembros por nombre), con el mismo `config` que el formulario; un cambio toca solo las claves que se envían. Borrar detiene y limpia como la web. |

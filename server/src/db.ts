@@ -202,6 +202,12 @@ export function resolved(a: Agent): Agent {
   return { ...a, cwd: a.effective.cwd, permission: a.effective.permission, system_prompt: a.effective.system_prompt, skill_ids: a.effective.skill_ids, skill_loads: a.effective.skill_loads };
 }
 
+/** The settings only Claude Code has, as they are written: any other provider keeps them off or empty. */
+function claudeOnly(p: Partial<Agent>) {
+  const claude = p.provider === 'claude';
+  return { browser: p.browser && claude ? 1 : 0, autocompact: claude ? p.autocompact ?? '' : '', max_budget_usd: claude ? p.max_budget_usd ?? 0 : 0, fallback_model: claude ? p.fallback_model ?? '' : '' };
+}
+
 export const agents = {
   list: () => (q('SELECT * FROM agents ORDER BY role DESC, name').all() as AgentRow[]).map(agentOf),
   get(id: string) { const r = q('SELECT * FROM agents WHERE id=?').get(id) as AgentRow | undefined; return r ? agentOf(r) : undefined; },
@@ -209,9 +215,10 @@ export const agents = {
   /** The agent, its skills and its workers are written together: either all of it exists afterwards or none. */
   create: db.transaction((p: Partial<Agent> & { name: string; role: Role; provider: Provider; cwd: string }): Agent => {
     const id = uid(), t = now();
-    q('INSERT INTO agents (id,name,description,role,type_id,provider,model,effort,system_prompt,permission,cwd,session_id,status,created_at,updated_at,colony_id,overrides,browser,cloned_from) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?)').run(
+    const c = claudeOnly(p);
+    q('INSERT INTO agents (id,name,description,role,type_id,provider,model,effort,system_prompt,permission,cwd,session_id,status,created_at,updated_at,colony_id,overrides,browser,autocompact,max_budget_usd,fallback_model,cloned_from) VALUES (?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?,?,?)').run(
       id, p.name, p.description ?? '', p.role, p.type_id ?? null, p.provider, p.model ?? '', p.effort ?? '', p.system_prompt ?? '',
-      (p.permission ?? 'acceptEdits') as Permission, p.cwd ?? '', 'idle', t, t, p.colony_id ?? null, JSON.stringify(p.overrides ?? []), p.browser && p.provider === 'claude' ? 1 : 0, p.cloned_from ?? null);
+      (p.permission ?? 'acceptEdits') as Permission, p.cwd ?? '', 'idle', t, t, p.colony_id ?? null, JSON.stringify(p.overrides ?? []), c.browser, c.autocompact, c.max_budget_usd, c.fallback_model, p.cloned_from ?? null);
     agents.setSkills(id, p.skill_ids ?? [], p.skill_loads);
     agents.setWorkers(id, p.worker_ids ?? []);
     return agents.get(id)!;
@@ -219,8 +226,9 @@ export const agents = {
   update: db.transaction((id: string, p: Partial<Agent>): Agent | undefined => {
     const cur = agents.get(id); if (!cur) return;
     const n = { ...cur, ...p };
-    q('UPDATE agents SET name=?, description=?, role=?, type_id=?, provider=?, model=?, effort=?, system_prompt=?, permission=?, cwd=?, colony_id=?, overrides=?, browser=?, updated_at=? WHERE id=?')
-      .run(n.name, n.description, n.role, n.type_id, n.provider, n.model, n.effort ?? '', n.system_prompt, n.permission, n.cwd, n.colony_id ?? null, JSON.stringify(n.overrides ?? []), n.browser && n.provider === 'claude' ? 1 : 0, now(), id);
+    const c = claudeOnly(n);
+    q('UPDATE agents SET name=?, description=?, role=?, type_id=?, provider=?, model=?, effort=?, system_prompt=?, permission=?, cwd=?, colony_id=?, overrides=?, browser=?, autocompact=?, max_budget_usd=?, fallback_model=?, updated_at=? WHERE id=?')
+      .run(n.name, n.description, n.role, n.type_id, n.provider, n.model, n.effort ?? '', n.system_prompt, n.permission, n.cwd, n.colony_id ?? null, JSON.stringify(n.overrides ?? []), c.browser, c.autocompact, c.max_budget_usd, c.fallback_model, now(), id);
     if (p.skill_ids || p.skill_loads) agents.setSkills(id, p.skill_ids ?? cur.skill_ids, p.skill_loads);
     if (p.worker_ids) agents.setWorkers(id, p.worker_ids);
     return agents.get(id);

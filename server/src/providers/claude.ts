@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { inboxDir } from '../connections/files.js';
 import { withInstructions } from './preamble.js';
 import { learnWindows } from '../context.js';
+import { budgetMessage, claudeOptionArgs } from '../claude-options.js';
 
 /** What editing a project must not touch: the repository's own data and private keys (.env stays editable, like in OpenCode). */
 export const CLAUDE_EDIT_DENY = ['Edit(**/.git/**)', 'Edit(**/*.pem)', 'Edit(**/*.key)'];
@@ -20,6 +21,7 @@ export async function* runClaude(o: TurnOptions): AsyncGenerator<StreamEvent> {
   if (agent.session_id) args.push('--resume', agent.session_id);
   if (agent.model) args.push('--model', agent.model);
   if (o.effort) args.push('--effort', o.effort);
+  args.push(...claudeOptionArgs(agent));
   // Files people sent through a connection live outside the working folder; let the agent read them.
   if (existsSync(inboxDir(agent.id))) args.push('--add-dir', inboxDir(agent.id));
   // The system prompt of a session is fixed when it starts: `--append-system-prompt` is ignored on `--resume`. A new session gets the
@@ -66,14 +68,36 @@ export async function* runClaude(o: TurnOptions): AsyncGenerator<StreamEvent> {
       learnWindows('claude', Object.fromEntries(Object.entries(ev.modelUsage ?? {}).map(([m, x]: [string, any]) => [m, Number(x?.contextWindow)])));
       const u = ev.usage;
       if (u) yield {
-        t: 'usage', cost: ev.total_cost_usd, durationMs: ev.duration_ms, model: Object.keys(ev.modelUsage ?? {})[0],
+        t: 'usage', cost: ev.total_cost_usd, durationMs: ev.duration_ms, model: busiestModel(ev.modelUsage),
         usage: { input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens, cacheWrite: u.cache_creation_input_tokens, reasoning: u.output_tokens_details?.thinking_tokens },
       };
       yield ev.is_error
-        ? { t: 'error', message: String(ev.result ?? 'Claude returned an error') }
+        ? { t: 'error', message: resultError(ev, agent.max_budget_usd) }
         : { t: 'done', ok: true, summary: typeof ev.result === 'string' ? ev.result : undefined };
       return;
     }
   }
   yield { t: 'done', ok: true };
+}
+
+/**
+ * The model that did the work of a turn. `modelUsage` has one entry per model it used: with a fallback model (or subagents) there can be several,
+ * and the one with the most tokens is the one that answered. On a tie, or with no counts, the first one.
+ */
+export function busiestModel(modelUsage: unknown): string | undefined {
+  if (!modelUsage || typeof modelUsage !== 'object') return undefined;
+  let best: string | undefined, most = -1;
+  for (const [m, x] of Object.entries(modelUsage as Record<string, { inputTokens?: unknown; outputTokens?: unknown } | null>)) {
+    const n = (Number(x?.inputTokens) || 0) + (Number(x?.outputTokens) || 0);
+    if (n > most) { best = m; most = n; }
+  }
+  return best;
+}
+
+/** Why a turn failed, from its `result` event: a turn stopped by its spending limit says so (that event carries no `result` text), else its text or `errors`. */
+export function resultError(ev: { subtype?: unknown; result?: unknown; errors?: unknown }, limit: number): string {
+  if (ev.subtype === 'error_max_budget_usd') return budgetMessage(limit);
+  if (typeof ev.result === 'string' && ev.result.trim()) return ev.result;
+  const errors = Array.isArray(ev.errors) ? ev.errors.map((e) => (typeof e === 'string' ? e : e && typeof e === 'object' && 'message' in e ? String(e.message) : '')).filter(Boolean) : [];
+  return errors.length ? errors.join('\n') : 'Claude returned an error';
 }

@@ -29,6 +29,6 @@ route('DELETE', '/api/types/:id', ({ params }) => { if (!types.remove(params[0])
 route('POST', '/api/types/:id/spawn', async ({ req, params }) => {
   const t = types.get(params[0]); if (!t) throw notFound('Type not found');
   const p = await body(req);
-  validateAgentInput({ name: p.name, cwd: p.cwd, colony_id: p.colony_id });
+  validateAgentInput({ name: p.name, cwd: p.cwd, colony_id: p.colony_id, autocompact: p.autocompact, max_budget_usd: p.max_budget_usd, fallback_model: p.fallback_model });
   return spawnFromType(t, p as Parameters<typeof spawnFromType>[1]);
 });

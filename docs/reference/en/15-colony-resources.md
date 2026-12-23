@@ -307,11 +307,11 @@ An agent with the **Colony builder** skill (`default-colonies`, one of the skill
 
 | Tool | What it does |
 |---|---|
-| `colony_options` | Installed providers, their models and the effort levels each model takes; roles, permissions, inherited fields, skill loads and resource kinds. |
+| `colony_options` | Installed providers, their models and the effort levels each model takes, and for Claude Code what its own settings take (`claude_options`); roles, permissions, inherited fields, skill loads and resource kinds. |
 | `colony_list`, `colony_get` | Every colony (folder, permission, agents, skills), and one in full (prompt, `inherit`, skills with their load). |
 | `colony_create`, `colony_update`, `colony_delete` | Create a colony (name, color, folder, permission, prompt, skills, `inherit`); change it (only what is sent, and `agents` replaces its members); delete it (its agents stay, without a colony). |
 | `colony_agent_list`, `colony_agent_get` | Every agent (or the ones of a colony), and one in full: own and effective values, skills with their load, workers, orchestrators, overrides. No session ids. |
-| `colony_agent_create`, `colony_agent_update`, `colony_agent_delete` | Every field of the agent form: provider, model, effort, permission, folder, prompt, browser, colony, overrides, skills (`always` or `on_demand`) and, for an orchestrator, workers. An update changes only what is sent; `skills`, `workers` and `overrides` replace the whole list. |
+| `colony_agent_create`, `colony_agent_update`, `colony_agent_delete` | Every field of the agent form: provider, model, effort, permission, folder, prompt, browser, the Claude Code settings `autocompact`, `max_budget_usd` and `fallback_model` (refused on another provider; changing the provider empties them), colony, overrides, skills (`always` or `on_demand`) and, for an orchestrator, workers. An update changes only what is sent; `skills`, `workers` and `overrides` replace the whole list. |
 | `colony_skill_list` | The skills that can be assigned: name, description, suggested load, use. Skills themselves are not created or edited here. |
 | `colony_resource_list`, `colony_resource_get` | The resources of every colony (or one): kind, colony, state, manager; `get` adds the configuration, masked. |
 | `colony_resource_create`, `colony_resource_update`, `colony_resource_delete` | Servers, Docker, HTTP, databases and clusters (members by name), with the same `config` as the form; an update changes only the keys sent. Deleting stops and cleans like the web app. |

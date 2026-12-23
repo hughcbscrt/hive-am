@@ -46,7 +46,8 @@ A runner must: build the arguments, launch the CLI with `spawnLines`, and **tran
 claude -p --output-format stream-json --verbose --include-partial-messages \
        --permission-mode <permission> \
        [--resume <session_id>] \
-       [--model <model>] \
+       [--model <model>] [--effort <level>] \
+       [--autocompact <auto|tokens>] [--max-budget-usd <usd>] [--fallback-model <model>] \
        [--append-system-prompt "<instructions>"] \
        [--mcp-config ~/.hive-am/mcp/<agentId>.json --allowedTools mcp__hive]
 ```
@@ -58,6 +59,8 @@ claude -p --output-format stream-json --verbose --include-partial-messages \
 | Instructions | They are passed on every turn with `--append-system-prompt`, **but Claude only applies them when the session is created**: with `--resume` it keeps the original system prompt. A new session gets them only that way: its message goes as is, with no `<instructions>` block. If they changed (skills, team, edited notes…), the resumed session receives an `<instructions update="true">` block before the message, like OpenCode and Kiro; the history hides it. |
 | Delegation | If it is an orchestrator with subagents: it writes the MCP file and adds `--mcp-config` and `--allowedTools mcp__hive` (allows all tools of the `hive` server without asking for confirmation). |
 | Session id | Taken from the first event that carries `session_id`. |
+| Autocompact, spending limit, fallback model | Three settings of the agent, Claude Code only (`server/src/claude-options.ts`, migration 10): `autocompact` (`--autocompact`: `auto` or a number of tokens from 100000 to 10000000), `max_budget_usd` (`--max-budget-usd`: above 0 and up to 10000 USD per turn) and `fallback_model` (`--fallback-model`: one model id, not the same as `model`). Empty (0 for the limit) passes no flag. They are checked when stored (`checkClaudeOptions`): a value on another provider, an autocompact larger than the model's known context window ([6.8](#68-install-detection-and-models)) or a fallback equal to the model is a 400; changing the provider empties the three, and changing the model clears the ones that no longer apply. At turn time an autocompact larger than the known window is left out with a line in the server log. Every turn is a new `claude -p` process, so the limit applies **per turn**: the CLI checks it between API calls, so a turn can go a little past it, and what it already did (edits, commands) stays done. |
+| Errors | A `result` with `is_error: true` is an `error` with its `result` text, else its `errors` joined, else `Claude returned an error`. A turn stopped by its spending limit (`subtype: "error_max_budget_usd"`, which carries no `result`) says *"This turn reached its spending limit of $X and was stopped. The conversation continues on the next message. Raise the limit in the agent settings."*; the session id was already saved, so the next message resumes the conversation. |
 
 **Event translation**
 
@@ -68,7 +71,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages \
 | `assistant` with a `tool_use` block | `tool` |
 | `assistant` with a `text` block (only if that text was not streamed) | `text` |
 | `user` with a `tool_result` block | `tool_result` (`is_error` → `error`) |
-| `result` | `usage` (tokens, `total_cost_usd`, `duration_ms`, first model of `modelUsage`) and then `done` (with `result` as `summary`) or `error` |
+| `result` | `usage` (tokens, `total_cost_usd`, `duration_ms`, and as the model the one of `modelUsage` with the most input and output tokens, the first one on a tie: with a fallback model or subagents it lists several) and then `done` (with `result` as `summary`) or `error` |
 
 If the process ends without a `result` event, a plain `done` is emitted.
 

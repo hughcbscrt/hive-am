@@ -105,6 +105,7 @@ const b = withCap;
 // ---- options -----------------------------------------------------------------------------------------------------------------------------
 const op = await b.call('colony_options', { provider: 'claude' });
 check(!op.err && /"opus"/.test(op.text) && /"high"/.test(op.text) && /bypassPermissions/.test(op.text) && /cluster/.test(op.text), 'colony_options lists models, effort levels, permissions and resource kinds');
+check(/"claude_options"/.test(op.text) && /fallback_model/.test(op.text) && /max_budget_usd/.test(op.text), 'and says what the Claude Code settings take');
 
 // ---- 4: colonies -------------------------------------------------------------------------------------------------------------------------
 const folio = dir('folio');
@@ -145,6 +146,21 @@ const snapAna = agents.get(ana.id)!;
 await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', description: 'Implements and tests.' });
 const ana2 = agents.get(ana.id)!;
 eq([ana2.description, ana2.skill_ids, ana2.skill_loads, ana2.overrides, ana2.permission, ana2.effort, ana2.system_prompt], ['Implements and tests.', snapAna.skill_ids, snapAna.skill_loads, snapAna.overrides, snapAna.permission, snapAna.effort, snapAna.system_prompt], 'changing one field leaves skills, overrides and the rest as they were');
+// The Claude Code settings: stored, shown, checked, and emptied by another provider.
+const cs = await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', autocompact: 'auto', max_budget_usd: 2.5, fallback_model: 'haiku' });
+const ana3 = agents.get(ana.id)!;
+eq([cs.err, ana3.autocompact, ana3.max_budget_usd, ana3.fallback_model], [false, 'auto', 2.5, 'haiku'], 'colony_agent_update stores autocompact, spending limit and fallback model');
+const ag3 = await b.call('colony_agent_get', { name: 'Developer - Ana - FOLIO' });
+check(/"autocompact": "auto"/.test(ag3.text) && /"max_budget_usd": 2.5/.test(ag3.text) && /"fallback_model": "haiku"/.test(ag3.text), 'colony_agent_get shows them');
+check(/autocompact must be/.test((await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', autocompact: '99999' })).text), 'an autocompact below 100000 is refused');
+check(/max_budget_usd must be/.test((await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', max_budget_usd: 20000 })).text), 'a limit above 10000 is refused');
+check(/same as the main model/.test((await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', fallback_model: 'sonnet' })).text), 'a fallback equal to the model is refused');
+check(/Claude Code/.test((await b.call('colony_agent_create', { name: 'X0', provider: 'opencode', cwd: devDir, max_budget_usd: 1 })).text) && !agents.byName('X0'), 'and any of them on an OpenCode agent');
+await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', max_budget_usd: null, autocompact: '', fallback_model: '' });
+eq([agents.get(ana.id)!.autocompact, agents.get(ana.id)!.max_budget_usd, agents.get(ana.id)!.fallback_model], ['', 0, ''], 'empty and null clear them');
+const oc = mk('Switcher', { cwd: devDir, autocompact: 'auto', max_budget_usd: 3, fallback_model: 'haiku' });
+await b.call('colony_agent_update', { name: 'Switcher', provider: 'opencode' });
+eq([agents.get(oc.id)!.autocompact, agents.get(oc.id)!.max_budget_usd, agents.get(oc.id)!.fallback_model], ['', 0, ''], 'changing the provider to OpenCode empties them');
 await b.call('colony_agent_update', { name: 'Orchestrator - Leo - FOLIO', description: 'Leads Folio.' });
 check(agents.get(leo.id)!.worker_ids.includes(ana.id), 'and an orchestrator keeps its workers when they are not sent');
 await b.call('colony_agent_update', { name: 'Developer - Ana - FOLIO', skills: [{ name: 'Running tests', load: 'always' }] });

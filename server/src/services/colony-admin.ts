@@ -1,6 +1,7 @@
 import { agents, colonies, db, resolved, skills } from '../db.js';
 import { connections } from '../connections/store.js';
 import { effortOptions } from '../efforts.js';
+import { AUTOCOMPACT_MAX, AUTOCOMPACT_MIN, BUDGET_MAX } from '../claude-options.js';
 import { mcpCaps } from '../instructions.js';
 import { listModels } from '../models.js';
 import { listObjects, createObject, removeObject, setObjectManager, updateObject } from '../objects/index.js';
@@ -105,7 +106,8 @@ const bossesOf = (id: string) => agents.list().filter((o) => o.role === 'orchest
 function agentOut(a: Agent) {
   return {
     name: a.name, description: a.description, role: a.role, provider: a.provider, model: a.model, effort: a.effort, permission: a.permission, cwd: a.cwd,
-    colony: colonyName(a.colony_id), browser: a.browser, overrides: a.overrides, inherited: a.effective.inherited, system_prompt: a.system_prompt,
+    colony: colonyName(a.colony_id), browser: a.browser,
+    autocompact: a.autocompact, max_budget_usd: a.max_budget_usd, fallback_model: a.fallback_model, overrides: a.overrides, inherited: a.effective.inherited, system_prompt: a.system_prompt,
     skills: skillsOut(a.skill_ids, a.skill_loads), workers: a.worker_ids.map(agentName), orchestrators: bossesOf(a.id).map((o) => o.name),
     effective: { cwd: a.effective.cwd, permission: a.effective.permission, skills: skillsOut(a.effective.skill_ids, a.effective.skill_loads), system_prompt: a.effective.system_prompt },
     chat_connections: linkedTo(a.id).length, status: a.status,
@@ -146,6 +148,8 @@ function agentInput(args: Args, cur?: Agent): AgentInput {
   if (!cur) { p.role ??= 'worker'; if (p.provider === undefined) throw bad(`Choose the provider: ${Object.keys(PROVIDERS).join(', ')} (colony_options says which are installed)`); }
   if (args.permission !== undefined) p.permission = permissionArg(args.permission);
   if (args.browser !== undefined) p.browser = args.browser;
+  for (const k of ['autocompact', 'fallback_model'] as const) if (args[k] !== undefined) p[k] = args[k] === null ? '' : typeof args[k] === 'number' ? String(args[k]) : args[k];
+  if (args.max_budget_usd !== undefined) p.max_budget_usd = args.max_budget_usd === null || args.max_budget_usd === '' ? 0 : args.max_budget_usd;
   if (args.colony !== undefined) p.colony_id = colonyArg(args.colony);
   if (args.overrides !== undefined) {
     if (!Array.isArray(args.overrides) || args.overrides.some((f: unknown) => !FIELDS.includes(f as InheritField))) throw bad(`overrides must be a list of ${FIELDS.join(', ')}`);
@@ -262,6 +266,12 @@ async function deleteResource(args: Args) {
 
 // ---- the operations -------------------------------------------------------------------------------------------------------------------
 
+/** What colony_options says about the settings only Claude Code agents have. */
+const CLAUDE_OPTIONS_HELP = {
+  autocompact: `empty (the CLI's default), "auto" or a number of tokens from ${AUTOCOMPACT_MIN} to ${AUTOCOMPACT_MAX}, not above the model's context window`,
+  max_budget_usd: `0 or empty (no limit), or the USD a turn may spend, above 0 and up to ${BUDGET_MAX}`,
+  fallback_model: 'empty (none), or one model id used when the main model is overloaded; not the same as the main model',
+};
 async function options(args: Args) {
   const status = await providerStatus();
   const wanted = args.provider !== undefined ? (isProvider(args.provider) ? [args.provider] : (() => { throw bad(`Unknown provider "${text(args.provider)}"`); })()) : status.filter((p) => p.installed).map((p) => p.id);
@@ -269,7 +279,8 @@ async function options(args: Args) {
     if (!wanted.includes(p.id)) return { id: p.id, installed: p.installed, version: p.version };
     const model = args.provider === p.id ? text(args.model) : '';
     const efforts = effortOptions(p.id, model);
-    return { id: p.id, installed: p.installed, version: p.version, models: (await listModels(p.id)).map((m) => m.id), efforts: efforts.options.map((v) => v.id), efforts_known: efforts.known };
+    const claude = p.id === 'claude' ? { claude_options: CLAUDE_OPTIONS_HELP } : {};
+    return { id: p.id, installed: p.installed, version: p.version, models: (await listModels(p.id)).map((m) => m.id), efforts: efforts.options.map((v) => v.id), efforts_known: efforts.known, ...claude };
   }));
   return {
     providers, roles: ['orchestrator', 'worker'], permissions: { plan: 'Read-only (Plan mode)', acceptEdits: 'Edit files', bypassPermissions: 'Full access' },

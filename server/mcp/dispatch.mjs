@@ -301,7 +301,11 @@ const agentFields = {
   provider: { type: 'string', enum: ['claude', 'opencode', 'kiro', 'cursor'] }, model: { type: 'string', description: 'A model id from colony_options (empty: the CLI\'s default).' },
   effort: { type: 'string', description: 'A level the model takes (colony_options), or empty for the CLI\'s default.' }, permission: PERMISSION,
   cwd: { type: 'string', description: 'Its own working folder (absolute, it must exist). Leave it out to use the colony\'s.' }, system_prompt: { type: 'string', description: 'Its own prompt (it comes after the colony\'s).' },
-  browser: { type: 'boolean', description: 'Claude only: let it drive the person\'s Chrome.' }, colony: COLONY_REF,
+  browser: { type: 'boolean', description: 'Claude only: let it drive the person\'s Chrome.' },
+  autocompact: { type: 'string', description: 'Claude only: the context size at which the conversation compacts, "auto" or a number of tokens from 100000 up to the model\'s window. Empty: the CLI\'s default. Only when the person asks.' },
+  max_budget_usd: { type: ['number', 'null'], description: 'Claude only: the USD one turn may spend before it is stopped (above 0, up to 10000). 0 or null: no limit. Only when the person asks.' },
+  fallback_model: { type: 'string', description: 'Claude only: one model id used when the main model is overloaded, not the same as model. Empty: none. Only when the person asks.' },
+  colony: COLONY_REF,
   overrides: { type: 'array', items: { type: 'string', enum: ['cwd', 'permission', 'skills', 'prompt'] }, description: 'Fields where it ignores its colony and uses its own value (the whole list).' },
   skills: SKILLS, workers: { type: 'array', items: { type: 'string' }, description: 'Orchestrators only: the names of its workers (the whole list, it replaces the old one).' },
 };
@@ -311,7 +315,7 @@ const resourceFields = {
 };
 const colonyTool = (name, description, properties = {}, required = []) => ({ cap: 'colonies', name: `colony_${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false } });
 const colonyTools = [
-  colonyTool('options', 'What can be chosen when creating agents and resources: providers (installed or not), their models and the effort levels each takes, roles, permissions, inherited fields, skill loads and resource kinds. Give provider (and model) to see the levels of one model.', { provider: { type: 'string' }, model: { type: 'string' } }),
+  colonyTool('options', 'What can be chosen when creating agents and resources: providers (installed or not), their models and the effort levels each takes, the settings only Claude Code agents have (claude_options), roles, permissions, inherited fields, skill loads and resource kinds. Give provider (and model) to see the levels of one model.', { provider: { type: 'string' }, model: { type: 'string' } }),
   colonyTool('list', 'List every colony: name, folder, permission, agents and skills.'),
   colonyTool('get', 'One colony in full: folder, permission, prompt, what its members inherit, skills with their load, and agents.', { name: CNAME('colony') }, ['name']),
   colonyTool('create', 'Create a colony. Ask the person first and show the plan. Add agents afterwards (colony_agent_create with colony, or colony_update with agents).', { name: { type: 'string' }, ...colonyFields }, ['name']),

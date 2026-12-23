@@ -1,6 +1,7 @@
 import { agents, colonies, db, resolved } from '../db.js';
 import { notebooks } from '../skills/notebook.js';
 import { checkEffort } from '../efforts.js';
+import { CLAUDE_OPTION_FIELDS, NO_CLAUDE_OPTIONS, checkClaudeOptions, storedClaudeOptions } from '../claude-options.js';
 import { defaultModel } from './providers.js';
 import { channelPermissionError } from '../connections/rules.js';
 import { liveTurn, notifyAgentsChanged, stopAgent } from '../runtime.js';
@@ -27,21 +28,32 @@ function create(p: NewAgent): Agent {
 }
 /** An effort that does not apply to the provider and model is refused (an empty one always applies). */
 const checkAgentEffort = (provider: Agent['provider'], model: string, effort: unknown) => { const why = checkEffort(provider, model, effort); if (why) throw bad(why); };
+/**
+ * The Claude Code settings (autocompact, spending limit, fallback model) that are sent, checked against the provider and model the agent will have
+ * and in the form they are stored. One that is sent and does not apply is refused; an empty one always applies.
+ */
+function claudeOptionsOf(provider: Agent['provider'], model: string, p: AgentInput): Partial<AgentInput> {
+  const why = checkClaudeOptions(provider, model, p); if (why) throw bad(why);
+  return storedClaudeOptions(provider, p);
+}
 
 export function createAgent(p: AgentInput): Agent {
   const name = trimmed(p.name);
   uniqueName(name);
   const model = p.model ?? defaultModel(p.provider);
   if (p.effort !== undefined && p.provider) checkAgentEffort(p.provider, model, p.effort);
-  return create({ ...p, name, model, cwd: p.cwd ?? '' } as NewAgent);
+  const claude = p.provider ? claudeOptionsOf(p.provider, model, p) : {};
+  return create({ ...p, ...claude, name, model, cwd: p.cwd ?? '' } as NewAgent);
 }
 /** A new agent that starts from a type: the type lends everything but name, description, folder and colony. */
 export function spawnFromType(t: AgentType, p: AgentInput & { description?: string }): Agent {
   const name = trimmed(p.name);
   uniqueName(name);
+  const model = t.model || defaultModel(t.provider);
   return create({
-    name, description: p.description ?? t.description, role: t.role, type_id: t.id, provider: t.provider, model: t.model || defaultModel(t.provider),
+    name, description: p.description ?? t.description, role: t.role, type_id: t.id, provider: t.provider, model,
     effort: checkEffort(t.provider, t.model, t.effort) === null ? t.effort : '',     // a type whose level the model no longer takes starts at the default
+    ...claudeOptionsOf(t.provider, model, p),                                        // a type has none: only what the request sets
     system_prompt: t.system_prompt, permission: t.permission, cwd: p.cwd ?? '', skill_ids: t.skill_ids, skill_loads: t.skill_loads, colony_id: p.colony_id ?? null,
   });
 }
@@ -49,7 +61,7 @@ export function spawnFromType(t: AgentType, p: AgentInput & { description?: stri
 /**
  * A separate agent with the same configuration as `sourceId`: it runs in parallel with it (the turns of one agent are serialized, so conversations at the
  * same time need separate agents) and READS THE SAME NOTEBOOK. It copies what the agent is (description, role, type, provider, model, prompt, permission,
- * folder, overrides, browser, skills and, for an orchestrator, its team) and nothing it has done or is attached to: not its conversation or sessions,
+ * folder, overrides, browser, Claude Code settings, skills and, for an orchestrator, its team) and nothing it has done or is attached to: not its conversation or sessions,
  * connections, wake-ups, schedules, watches, delegations or managed resources. Its colony is the source's unless another is given.
  */
 export function cloneAgent(sourceId: string, p: { name?: unknown; colony_id?: unknown }): Agent {
@@ -61,7 +73,8 @@ export function cloneAgent(sourceId: string, p: { name?: unknown; colony_id?: un
   if (colony && !colonies.get(colony)) throw bad('That colony no longer exists');
   const clone = create({
     name, description: src.description, role: src.role, type_id: src.type_id, provider: src.provider, model: src.model, effort: src.effort, system_prompt: src.system_prompt,
-    permission: src.permission, cwd: src.cwd, overrides: src.overrides, browser: src.browser, skill_ids: src.skill_ids, skill_loads: src.skill_loads,
+    permission: src.permission, cwd: src.cwd, overrides: src.overrides, browser: src.browser,
+    autocompact: src.autocompact, max_budget_usd: src.max_budget_usd, fallback_model: src.fallback_model, skill_ids: src.skill_ids, skill_loads: src.skill_loads,
     worker_ids: src.role === 'orchestrator' ? src.worker_ids : [], colony_id: colony, cloned_from: src.id,
   });
   try { notebooks.share(src.id, clone.id); }
@@ -78,6 +91,10 @@ export function updateAgent(id: string, p: AgentInput): Agent | undefined {
   const provider = p.provider ?? cur.provider, model = p.model ?? cur.model;
   if (p.effort !== undefined) checkAgentEffort(provider, model, p.effort);
   else if (cur.effort && checkEffort(provider, model, cur.effort) !== null) p = { ...p, effort: '' };
+  // The same for the Claude Code settings: sent ones are checked, saved ones that no longer apply (another provider, a fallback that became the
+  // main model, an autocompact larger than the new model's window) are cleared.
+  p = { ...p, ...claudeOptionsOf(provider, model, p) };
+  for (const k of CLAUDE_OPTION_FIELDS) if (p[k] === undefined && checkClaudeOptions(provider, model, { [k]: cur[k] }) !== null) p = { ...p, [k]: NO_CLAUDE_OPTIONS[k] };
   // Changing provider invalidates the native session pointer. (A changed folder is detected when the next turn starts.)
   // All-or-nothing: a change that would leave a linked agent in Plan mode is rolled back.
   const a = db.transaction(() => {
