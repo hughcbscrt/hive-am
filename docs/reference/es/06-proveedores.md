@@ -46,7 +46,8 @@ Un runner debe: construir los argumentos, lanzar el CLI con `spawnLines`, y **tr
 claude -p --output-format stream-json --verbose --include-partial-messages \
        --permission-mode <permiso> \
        [--resume <session_id>] \
-       [--model <modelo>] \
+       [--model <modelo>] [--effort <nivel>] \
+       [--autocompact <auto|tokens>] [--max-budget-usd <usd>] [--fallback-model <modelo>] \
        [--append-system-prompt "<instrucciones>"] \
        [--mcp-config ~/.hive-am/mcp/<agentId>.json --allowedTools mcp__hive]
 ```
@@ -58,6 +59,8 @@ claude -p --output-format stream-json --verbose --include-partial-messages \
 | Instrucciones | Se pasan en cada turno con `--append-system-prompt`, **pero Claude solo las aplica al crear la sesión**: con `--resume` conserva el system prompt original. Una sesión nueva las recibe solo así: su mensaje va tal cual, sin bloque `<instructions>`. Si cambiaron (skills, equipo, notas editadas…), la sesión reanudada recibe un bloque `<instructions update="true">` delante del mensaje, igual que OpenCode y Kiro; el historial lo oculta. |
 | Delegación | Si es orquestador con subagentes: escribe el archivo MCP y añade `--mcp-config` y `--allowedTools mcp__hive` (permite todas las herramientas del servidor `hive` sin pedir confirmación). |
 | Id de sesión | Se toma del primer evento que trae `session_id`. |
+| Autocompactación, tope de gasto, modelo de respaldo | Tres ajustes del agente, solo de Claude Code (`server/src/claude-options.ts`, migración 10): `autocompact` (`--autocompact`: `auto` o un número de tokens de 100000 a 10000000), `max_budget_usd` (`--max-budget-usd`: mayor que 0 y hasta 10000 USD por turno) y `fallback_model` (`--fallback-model`: un id de modelo, distinto de `model`). Vacío (0 en el tope) no pasa la opción. Se revisan al guardar (`checkClaudeOptions`): un valor en otro proveedor, una autocompactación mayor que la ventana de contexto conocida del modelo ([6.8](#68-deteccion-de-instalacion-y-modelos)) o un respaldo igual al modelo es un 400; cambiar el proveedor vacía los tres, y cambiar el modelo borra los que ya no aplican. En el turno, una autocompactación mayor que la ventana conocida se omite con una línea en el log del servidor. Cada turno es un proceso `claude -p` nuevo, así que el tope es **por turno**: el CLI lo revisa entre llamadas a la API, así que un turno puede pasarse un poco, y lo que ya hizo (ediciones, comandos) se queda hecho. |
+| Errores | Un `result` con `is_error: true` es un `error` con su texto `result`; si no trae, sus `errors` unidos; si tampoco, `Claude returned an error`. Un turno detenido por su tope de gasto (`subtype: "error_max_budget_usd"`, que no trae `result`) dice *"This turn reached its spending limit of $X and was stopped. The conversation continues on the next message. Raise the limit in the agent settings."*; el id de sesión ya se guardó, así que el siguiente mensaje reanuda la conversación. |
 
 **Traducción de eventos**
 
@@ -68,7 +71,7 @@ claude -p --output-format stream-json --verbose --include-partial-messages \
 | `assistant` con bloque `tool_use` | `tool` |
 | `assistant` con bloque `text` (solo si no hubo streaming de ese texto) | `text` |
 | `user` con bloque `tool_result` | `tool_result` (`is_error` → `error`) |
-| `result` | `usage` (tokens, `total_cost_usd`, `duration_ms`, primer modelo de `modelUsage`) y luego `done` (con `result` como `summary`) o `error` |
+| `result` | `usage` (tokens, `total_cost_usd`, `duration_ms`, y como modelo el de `modelUsage` con más tokens de entrada y salida, el primero si empatan: con un modelo de respaldo o subagentes trae varios) y luego `done` (con `result` como `summary`) o `error` |
 
 Si el proceso termina sin evento `result`, se emite un `done` simple.
 

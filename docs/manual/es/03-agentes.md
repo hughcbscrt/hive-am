@@ -87,6 +87,14 @@ Debajo del modelo, **Esfuerzo de razonamiento** fija cuánto piensa el modelo en
 
 > **Nota:** si cambias el proveedor de un agente que ya tiene conversación, esta se descarta: el id de sesión de un CLI no sirve en otro. Las conversaciones anteriores se conservan en la pestaña **Sesiones**.
 
+### Solo Claude Code: autocompactación, tope de gasto y modelo de respaldo
+
+Con **Claude Code** aparecen tres ajustes más después del interruptor **Navegador**. Todos empiezan en **Predeterminado** (o vacíos), lo que deja a Claude Code como está; aplican a todos los turnos del agente, igual que el esfuerzo. Los tipos de agente no los tienen, los clones los copian y elegir otro proveedor los borra.
+
+- **Tamaño de autocompactación**: qué tan lleno queda el contexto antes de que Claude Code compacte la conversación. **Automático** deja que Claude Code decida; **200k**, **500k** y **1M** son tamaños en tokens. No se puede guardar un tamaño mayor que la ventana de contexto del modelo.
+- **Tope de gasto por turno (USD)**: Claude Code detiene un turno cuando ya gastó esta cantidad. Vacío es sin tope. Un turno puede quedarse a la mitad, y lo que ya hizo (archivos editados, comandos que corrió) se queda hecho. El chat muestra entonces *"This turn reached its spending limit of $X and was stopped. The conversation continues on the next message. Raise the limit in the agent settings."*, Telegram y Slack reciben el mismo mensaje y una tarea delegada termina como fallida con ese motivo, para que el orquestador sepa por qué. Tu siguiente mensaje sigue la misma conversación.
+- **Modelo de respaldo**: el modelo que usa Claude Code cuando el principal está saturado. En cada turno se vuelve a probar el principal. No puede ser el mismo que el modelo principal. El modelo que se muestra bajo cada respuesta del chat es el que respondió.
+
 ### ¿Qué puede hacer? (permisos)
 
 Tres niveles: **Solo lectura**, **Editar archivos** y **Acceso total**. Si no usas un tipo, un agente nuevo empieza en **Editar archivos**. Qué significa cada uno en cada proveedor está en [Permisos y seguridad](13-permisos-y-seguridad.md).

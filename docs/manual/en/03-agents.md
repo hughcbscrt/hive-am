@@ -87,6 +87,14 @@ Under the model, **Reasoning effort** sets how hard the model thinks in **every*
 
 > **Note:** if you change the provider of an agent that already has a conversation, that conversation is discarded: a CLI's session id is of no use in another CLI. Earlier conversations are kept in the **Sessions** tab.
 
+### Claude Code only: autocompact, spending limit and fallback model
+
+With **Claude Code**, three more settings appear after the **Browser** switch. All of them start at **Default** (or empty), which leaves Claude Code as it is; they apply to every turn of the agent, like the effort. Agent types do not have them, clones copy them, and choosing another provider clears them.
+
+- **Autocompact size**: how full the context gets before Claude Code compacts the conversation. **Auto** lets Claude Code decide; **200k**, **500k** and **1M** are sizes in tokens. A size larger than the model's context window cannot be saved.
+- **Spending limit per turn (USD)**: Claude Code stops a turn once it has spent this much. Empty is no limit. A turn can stop halfway, and what it already did (edited files, commands it ran) stays done. The chat then shows *"This turn reached its spending limit of $X and was stopped. The conversation continues on the next message. Raise the limit in the agent settings."*, Telegram and Slack get the same message, and a delegated task ends as failed with that reason, so the orchestrator knows why. Your next message continues the same conversation.
+- **Fallback model**: the model Claude Code uses when the main one is overloaded. The main model is tried again in every turn. It cannot be the same as the main model. The model shown under each answer in the chat is the one that answered.
+
 ### What can it do? (permissions)
 
 Three levels: **Read-only**, **Edit files** and **Full access**. If you do not use a type, a new agent starts at **Edit files**. What each level means for each provider is in [Permissions and security](13-permissions-and-security.md).

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Autocompact size, spending limit and fallback model for Claude Code agents.** The agent form (and the `colony_agent_*` tools) has three optional settings for Claude Code that become flags of `claude -p`: **Autocompact size** (`--autocompact`: Auto, or a size in tokens from 100k up to the model's context window), **Spending limit per turn** (`--max-budget-usd`, in USD) and **Fallback model** (`--fallback-model`, one model, not the same as the main one). Left at Default they pass nothing, so existing agents run exactly as before (migration 10). They are refused on other providers, cleared when the provider changes, not part of agent types and copied by clones. A turn stopped by its spending limit now says so, with the amount, instead of a generic error, and the conversation continues on the next message. The model shown for a turn is the one with the most tokens, so a fallback shows the model that did the work. Tested in `test-claude-args.ts` and the new `test-claude-options.ts` (no model).
+
+### Changed
+
+- **A failed delegated task keeps its reason first.** The result of a task that ended as failed used to be the worker's partial text when it had any, so the orchestrator never saw why it stopped. Now the error comes first and the partial text follows after `Partial output:`, for every provider. A task stopped by the person keeps its partial text as before.
+
 ## [1.14.0] - 2026-12-23
 
 ### Changed

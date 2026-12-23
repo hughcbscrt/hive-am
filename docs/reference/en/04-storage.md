@@ -111,6 +111,7 @@ Junction table `type_skills (type_id, skill_id, load)`, both with `ON DELETE CAS
 | `colony_id` | FK to `colonies`, `ON DELETE SET NULL` (migration) |
 | `overrides` | JSON: fields where the agent ignores its colony, e.g. `["cwd","skills"]` (migration) |
 | `cloned_from` | FK to `agents`, `ON DELETE SET NULL` (migration 7): the agent this one was cloned from, `NULL` for any other agent and when the source is deleted |
+| `autocompact`, `max_budget_usd`, `fallback_model` | Claude Code only (migration 10): `''`, `0` and `''` mean not set, so no flag is passed |
 | `created_at`, `updated_at` | |
 
 Junction tables:
