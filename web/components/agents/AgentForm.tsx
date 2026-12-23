@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { useI18n, translate as tr, type MessageKey } from '@/lib/i18n/index';
 import { fmtNum } from '@/lib/format';
@@ -18,20 +18,24 @@ export interface AgentDraft {
   colony_id: string | null; overrides: InheritField[];
   /** Claude only: the agent may drive the person's Chrome. */
   browser: boolean;
+  /** Claude only: autocompact size ('' default, 'auto' or tokens), spending limit per turn in USD (0 none) and fallback model ('' none). */
+  autocompact: string; max_budget_usd: number; fallback_model: string;
   /** The resources (servers, containers, clusters) this agent looks after: kept here, saved apart from the agent. */
   object_ids: string[];
 }
 
 export const draftFromType = (t?: AgentType): AgentDraft => ({
   name: '', description: t?.description ?? '', role: t?.role ?? 'worker', provider: t?.provider ?? 'claude', model: t ? t.model || defaultModel(t.provider) : '', effort: t?.effort ?? '',
-  system_prompt: t?.system_prompt ?? '', permission: t?.permission ?? 'acceptEdits', cwd: '', skill_ids: t?.skill_ids ?? [], skill_loads: t?.skill_loads ?? {}, worker_ids: [], type_id: t?.id ?? null, colony_id: null, overrides: [], browser: false, object_ids: [],
+  system_prompt: t?.system_prompt ?? '', permission: t?.permission ?? 'acceptEdits', cwd: '', skill_ids: t?.skill_ids ?? [], skill_loads: t?.skill_loads ?? {}, worker_ids: [], type_id: t?.id ?? null, colony_id: null, overrides: [], browser: false,
+  autocompact: '', max_budget_usd: 0, fallback_model: '', object_ids: [],
 });
 /** Editing a type: its stored values with its name. The type's id stays with the caller, not in the draft. */
 export const draftFromTypeRecord = (t?: AgentType): AgentDraft => ({ ...draftFromType(t), name: t?.name ?? '', type_id: null });
 export const draftFromAgent = (a: Agent, objectIds: string[] = []): AgentDraft => ({
   name: a.name, description: a.description, role: a.role, provider: a.provider, model: a.model, effort: a.effort ?? '', system_prompt: a.system_prompt,
   permission: a.permission, cwd: a.cwd, skill_ids: a.skill_ids, skill_loads: a.skill_loads, worker_ids: a.worker_ids, type_id: a.type_id,
-  colony_id: a.colony_id, overrides: a.overrides, browser: a.browser, object_ids: objectIds,
+  colony_id: a.colony_id, overrides: a.overrides, browser: a.browser,
+  autocompact: a.autocompact ?? '', max_budget_usd: a.max_budget_usd ?? 0, fallback_model: a.fallback_model ?? '', object_ids: objectIds,
 });
 
 /** What an agent type stores: the only fields its create and update requests carry. */
@@ -107,10 +111,11 @@ export function AgentForm({ draft, onChange, errors, selfId, showType = true, fo
           </select>
         </Field>
       )}
-      <Field label={t('form.provider')}><ProviderPicker value={draft.provider} onChange={(p) => onChange({ ...draft, provider: p, model: defaultModel(p), effort: '', browser: p === 'claude' && draft.browser })} providers={providers} /></Field>
+      <Field label={t('form.provider')}><ProviderPicker value={draft.provider} onChange={(p) => onChange({ ...draft, provider: p, model: defaultModel(p), effort: '', ...(p === 'claude' ? {} : { browser: false, autocompact: '', max_budget_usd: 0, fallback_model: '' }) })} providers={providers} /></Field>
       <ModelField provider={draft.provider} value={draft.model} onChange={(v) => set('model', v)} />
       <EffortField provider={draft.provider} model={draft.model} value={draft.effort} onChange={(v) => set('effort', v)} />
       {!isType && draft.provider === 'claude' && <CheckRow checked={draft.browser} onChange={(v) => set('browser', v)} label={t('form.browser')} hint={t('form.browser.hint')} />}
+      {!isType && draft.provider === 'claude' && <ClaudeOptionFields draft={draft} set={set} />}
       {colony && colony.inherit.permission && <InheritRow colony={colony} on={inh('permission')} onChange={(v) => toggle('permission', v)} label={t('inherit.permissions')} value={permissionLabel(colony.permission)} />}
       {!inh('permission') && <PermissionField value={draft.permission} onChange={(v) => set('permission', v)} locked={linked.length ? ['plan'] : []} />}
       {!isType && linked.length > 0 && <p className="hint m0"><b>{t('form.connections')}:</b> {t('form.connections.hint', { names: linked.map((c) => c.name).join(', ') })}</p>}
@@ -140,6 +145,40 @@ export function AgentForm({ draft, onChange, errors, selfId, showType = true, fo
           ) : <p className="hint">{t('form.team.empty')}</p>}
         </Field>
       )}
+    </>
+  );
+}
+
+/** The autocompact sizes offered besides the default; a size set elsewhere (a colony tool) is shown as one more choice. */
+const AUTOCOMPACT_SIZES = ['200000', '500000', '1000000'];
+
+const sizeLabel = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(3)}M` : `${+(n / 1e3).toFixed(1)}k`);
+
+/** The limit as typed: a half-typed number ("0.") stays as it is, and what is stored is the number, 0 when it is empty or not above 0. */
+function BudgetInput({ value, onChange, placeholder }: { value: number; onChange: (v: number) => void; placeholder: string }) {
+  const [text, setText] = useState(value ? String(value) : '');
+  useEffect(() => { if ((Number(text) || 0) !== value) setText(value ? String(value) : ''); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <input className="input" type="number" inputMode="decimal" min={0} max={10000} step={0.5} value={text} placeholder={placeholder}
+      onChange={(e) => { setText(e.target.value); const n = Number(e.target.value); onChange(Number.isFinite(n) && n > 0 ? n : 0); }} />
+  );
+}
+
+/** Claude Code only: autocompact size, spending limit per turn and fallback model. Empty passes no flag, so the CLI keeps its own default. */
+function ClaudeOptionFields({ draft, set }: { draft: AgentDraft; set: <K extends keyof AgentDraft>(k: K, v: AgentDraft[K]) => void }) {
+  const { t } = useI18n();
+  const sizes = draft.autocompact && draft.autocompact !== 'auto' && !AUTOCOMPACT_SIZES.includes(draft.autocompact) ? [...AUTOCOMPACT_SIZES, draft.autocompact].sort((a, b) => Number(a) - Number(b)) : AUTOCOMPACT_SIZES;
+  return (
+    <>
+      <Field label={t('form.autocompact')} hint={t('form.autocompact.hint')}>
+        <Segmented value={draft.autocompact} onChange={(v) => set('autocompact', v)}
+          options={[{ id: '', label: t('form.autocompact.default') }, { id: 'auto', label: t('form.autocompact.auto') }, ...sizes.map((id) => ({ id, label: sizeLabel(Number(id)) }))]} />
+      </Field>
+      <Field label={t('form.budget')} hint={t('form.budget.hint')}>
+        <BudgetInput value={draft.max_budget_usd} onChange={(v) => set('max_budget_usd', v)} placeholder={t('form.budget.placeholder')} />
+      </Field>
+      <ModelField provider="claude" value={draft.fallback_model} onChange={(v) => set('fallback_model', v)}
+        label={t('form.fallback')} hint={t('form.fallback.hint')} emptyLabel={t('form.fallback.none')} emptyHint={t('form.fallback.none.hint')} />
     </>
   );
 }

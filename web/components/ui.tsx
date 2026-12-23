@@ -93,7 +93,11 @@ export function ProviderPicker({ value, onChange, providers }: { value: Provider
  * The model of an agent: a selector. It shows the one in use (or "CLI default"); opening it lists what the CLI offers, filtered as you type,
  * and a model the list does not have can still be used by typing its id.
  */
-export function ModelField({ provider, value, onChange }: { provider: Provider; value: string; onChange: (v: string) => void }) {
+export function ModelField({ provider, value, onChange, label, hint, emptyLabel, emptyHint }: {
+  provider: Provider; value: string; onChange: (v: string) => void;
+  /** For another model field than the agent's own (the fallback model): its label and hint, and what the empty choice is called. */
+  label?: string; hint?: string; emptyLabel?: string; emptyHint?: string;
+}) {
   const { t } = useI18n();
   const [models, setModels] = useState<ModelInfo[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -114,7 +118,7 @@ export function ModelField({ provider, value, onChange }: { provider: Provider; 
   const custom = typed && !(models ?? []).some((m) => m.id.toLowerCase() === typed.toLowerCase());
   type Opt = { id: string; label: string; hint?: string; kind?: 'default' | 'custom' };
   const opts: Opt[] = [
-    ...(!needle ? [{ id: '', label: t('model.cliDefault'), hint: t('model.cliDefault.hint'), kind: 'default' as const }] : []),
+    ...(!needle ? [{ id: '', label: emptyLabel ?? t('model.cliDefault'), hint: emptyHint ?? t('model.cliDefault.hint'), kind: 'default' as const }] : []),
     ...list.map((m) => ({ id: m.id, label: m.label || m.id, hint: m.label && m.label !== m.id ? m.id : undefined })),
     ...(custom ? [{ id: typed, label: t('model.custom', { id: typed }), kind: 'custom' as const }] : []),
   ];
@@ -123,10 +127,10 @@ export function ModelField({ provider, value, onChange }: { provider: Provider; 
   const current = value ? (models ?? []).find((m) => m.id === value) : undefined;
 
   return (
-    <Field label={t('field.model')} hint={models === null ? t('model.loading') : models.length ? t('model.pick') : t('model.none')}>
+    <Field label={label ?? t('field.model')} hint={models === null ? t('model.loading') : hint ?? (models.length ? t('model.pick') : t('model.none'))}>
       <div className="sg mdl" ref={box}>
         <button type="button" className={`input mdl-btn ${open ? 'open' : ''}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <span className="mdl-cur">{value ? <><b>{current?.label || value}</b>{current && current.label !== value && <i>{value}</i>}</> : <span className="muted">{t('model.cliDefault')}</span>}</span>
+          <span className="mdl-cur">{value ? <><b>{current?.label || value}</b>{current && current.label !== value && <i>{value}</i>}</> : <span className="muted">{emptyLabel ?? t('model.cliDefault')}</span>}</span>
           {models === null ? <Loader2 size={14} className="spin" aria-hidden /> : <ChevronDown size={15} aria-hidden />}
         </button>
         {open && (

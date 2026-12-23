@@ -12,6 +12,12 @@ export interface Agent {
   id: string; name: string; description: string; role: Role; type_id: string | null;
   provider: Provider; model: string; system_prompt: string; permission: Permission; cwd: string;
   colony_id: string | null; overrides: InheritField[]; browser: boolean;
+  /** Claude only: context size at which it compacts ('' is the CLI's default, else 'auto' or tokens as digits). */
+  autocompact: string;
+  /** Claude only: spending limit of each turn in USD (0 is no limit). */
+  max_budget_usd: number;
+  /** Claude only: the model used when the main one is overloaded ('' is none). */
+  fallback_model: string;
   effective: { cwd: string; permission: Permission; system_prompt: string; skill_ids: string[]; skill_loads: Record<string, SkillLoad>; inherited: InheritField[] };
   session_id: string | null; status: 'idle' | 'running' | 'error';
   skill_ids: string[]; skill_loads: Record<string, SkillLoad>; worker_ids: string[]; created_at: number; updated_at: number;
