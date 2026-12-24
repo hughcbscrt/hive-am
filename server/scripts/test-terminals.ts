@@ -1,4 +1,4 @@
-// Terminals without a model: a real shell over the socket (input, output, resize, replay when another page attaches, exit), who may reach
+// Terminals without a model: a real shell over the socket (input, output, resize, replay when another page attaches, exit), renaming, who may reach
 // it (another origin or a rebound host name is refused), a shell inside a container, limits and the off switch. Usage:
 //   HIVE_AM_HOME=$(mktemp -d) HIVE_AM_PORT=4483 npx tsx scripts/test-terminals.ts
 import './_guard.js';
@@ -15,6 +15,8 @@ let fail = 0;
 const check = (ok: boolean, what: string) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}`); if (!ok) fail++; };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${api}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => ({})) as any }));
+const patch = (path: string, body: unknown, headers: Record<string, string> = {}) => fetch(`${api}${path}`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => ({})) as any }));
+const titleOf = async (tid: string) => ((await (await fetch(`${api}/api/terminals`)).json()) as any).terminals.find((t: any) => t.id === tid)?.title;
 await sleep(500);
 
 /** A page attached to a terminal. */
@@ -52,6 +54,17 @@ a.send({ t: 'in', d: 'exit 7\n' });
 check(await until(() => a.msgs.some((m) => m.t === 'exit' && m.code === 7)), 'when the shell ends the page is told its exit code');
 const list = (await (await fetch(`${api}/api/terminals`)).json()) as any;
 check(list.terminals.some((t: any) => t.id === id && !t.alive && t.exitCode === 7), 'the list keeps it, marked as ended');
+// renaming
+const r1 = await patch(`/api/terminals/${id}`, { title: '  build\u0007 \x1b[31mlogs\n ' });
+check(r1.status === 200 && r1.json.title === 'build [31mlogs' && await titleOf(id) === 'build [31mlogs', 'an ended terminal can be renamed: the ends are trimmed and control characters dropped');
+const long = await patch(`/api/terminals/${id}`, { title: 'x'.repeat(80) });
+check(long.status === 200 && long.json.title.length === 60, 'a name is cut at 60 characters');
+for (const [bad, what] of [[{ title: '   ' }, 'a blank name'], [{ title: '\u0001\u0002' }, 'a name of only control characters'], [{ title: 42 }, 'a name that is not text'], [{}, 'a missing name']] as const) {
+  check((await patch(`/api/terminals/${id}`, bad)).status === 400, `${what} is refused with 400`);
+}
+check(await titleOf(id) === 'x'.repeat(60), 'a refused name leaves the old one');
+check((await patch('/api/terminals/not-a-terminal', { title: 'x' })).status === 404, 'renaming a terminal that does not exist is a 404');
+check((await patch(`/api/terminals/${id}`, { title: 'evil' }, { Origin: 'http://evil.example' })).status === 403 && await titleOf(id) === 'x'.repeat(60), 'renaming from another origin is refused');
 const c = await attach(id) as any;
 check(await until(() => c.msgs?.some((m: any) => m.t === 'exit')), 'a page that attaches later still sees that it ended');
 c.close(); a.close();
@@ -65,6 +78,10 @@ const evilOrigin = await attach(lid, { Origin: 'http://evil.example' }); check('
 const evilHost = await attach(lid, { Host: 'evil.example:4400' }); check('refused' in evilHost && evilHost.refused === 403, 'nor one that arrived under another host name (DNS rebinding)');
 const okOrigin = await attach(lid, { Origin: 'http://localhost:4401' }); check(!('refused' in okOrigin), 'the interface of this machine can');
 if (!('refused' in okOrigin)) okOrigin.close();
+const ren = await patch(`/api/terminals/${lid}`, { title: 'renamed' });
+const reat = await attach(lid) as any;
+check(ren.status === 200 && await until(() => reat.msgs?.[0]?.t === 'init' && reat.msgs[0].title === 'renamed'), 'a live terminal can be renamed and a page that attaches is told the new name');
+reat.close();
 check((await post('/api/terminals', { cwd: dir }, { Origin: 'http://evil.example' })).status === 403, 'creating one from another origin is refused');
 check((await fetch(`${api}/api/terminals`, { headers: { Origin: 'http://evil.example' } })).status === 403, 'and so is listing them');
 check((await fetch(`${api}/api/terminals/${lid}`, { method: 'DELETE', headers: { Origin: 'http://evil.example' } })).status === 403, 'and closing them');

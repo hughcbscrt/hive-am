@@ -1,4 +1,4 @@
-import { closeTerminal, createTerminal, listTerminals, terminalsEnabled } from '../../terminals.js';
+import { closeTerminal, createTerminal, listTerminals, renameTerminal, terminalsEnabled } from '../../terminals.js';
 import { body } from '../body.js';
 import { notFound } from '../errors.js';
 import { requireLocal } from '../guards.js';
@@ -10,6 +10,12 @@ route('GET', '/api/terminals', ({ req }) => { requireLocal(req, MSG, { strict: t
 route('POST', '/api/terminals', async ({ req }) => {
   requireLocal(req, MSG, { strict: true });
   return createTerminal(await body(req));
+});
+route('PATCH', '/api/terminals/:id', async ({ req, params }) => {
+  requireLocal(req, MSG, { strict: true });
+  const r = renameTerminal(params[0], (await body(req)).title);
+  if (!r) throw notFound('Terminal not found');
+  return r;
 });
 route('DELETE', '/api/terminals/:id', ({ req, params }) => {
   requireLocal(req, MSG, { strict: true });
