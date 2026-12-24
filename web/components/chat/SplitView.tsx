@@ -56,6 +56,8 @@ export function SplitView({ focusId }: { focusId: string }) {
   const prevActive = useRef<string | null>(null);
   // After removing the last panel the URL still names that agent: it must not come back by itself.
   const skipFocus = useRef<string | null>(null);
+  // The URL's agent asked into the selection, until the selection holds it (so the fallback below does not undo it meanwhile).
+  const placing = useRef<string | null>(null);
   const known = byId.has(focusId);
   useEffect(() => {
     if (!measured || !ready || !known) return;
@@ -63,6 +65,7 @@ export function SplitView({ focusId }: { focusId: string }) {
     skipFocus.current = null;
     update((cur) => focusAgent(cur, capacity, prevActive.current, focusId));
     prevActive.current = focusId;
+    placing.current = focusId;
   }, [measured, ready, known, focusId, capacity, update]);
 
   // Only the active agent is the "last chat" and goes into the recent ones.
@@ -109,9 +112,17 @@ export function SplitView({ focusId }: { focusId: string }) {
     const msg = t('split.pruned', { count: gone });
     announce(msg); toast(msg);
   }, [ready, agents, update, announce, toast, t]);
-  // The URL's agent no longer exists (deleted, or a stale link): the first panel becomes the active one.
+  // The URL's agent no longer exists (deleted, or a stale link), or it left the selection while it stayed in the URL (removed in
+  // another tab): the first panel becomes the active one. Not while `focusAgent` is still placing it (the side list, a link).
+  // Declared after the effect above, which sets `placing` in the same commit.
   const first = shownIds[0];
-  useEffect(() => { if (ready && !known && first) go(first); }, [ready, known, first, go]);
+  useEffect(() => {
+    if (!ready || !first) return;
+    if (!known) { go(first); return; }
+    if (!measured) return;
+    if (ids.includes(focusId)) { if (placing.current === focusId) placing.current = null; return; }
+    if (placing.current !== focusId && skipFocus.current !== focusId) go(first);
+  }, [ready, measured, known, first, ids, focusId, go]);
 
   const onRemove = useCallback((id: string) => commit((cur) => removeAgent(cur, id)), [commit]);
   const onMaximize = useCallback((id: string) => { setOn(false); router.push(`/agents/${id}`); }, [setOn, router]);
