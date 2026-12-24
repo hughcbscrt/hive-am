@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Rename terminals.** Double-click a terminal's tab in the bottom panel, or press F2 while it has the focus, to give it a name: Enter or leaving the field saves it, Esc cancels, and an empty or unchanged name is not sent. The name is kept by the server (`PATCH /api/terminals/:id` with `{ title }`, trimmed, without control characters, up to 60 characters), so it survives a reload and goes away with the terminal; it also works on a terminal that has ended. Logs tabs keep the resource's name. Tested in `test-terminals.ts` (no model).
+
 ## [1.15.0] - 2026-12-23
 
 ### Added

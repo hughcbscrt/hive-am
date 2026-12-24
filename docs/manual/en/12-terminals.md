@@ -28,6 +28,7 @@ A panel at the bottom of every screen holds **terminals** (real shells on your m
 ## The tabs
 
 - Each tab is a terminal or a resource's logs. The **×** closes the tab. Closing a terminal ends it.
+- To **rename a terminal**, double-click its tab, or press **F2** while the tab has the focus. Type the new name (up to 60 characters) and press **Enter**, or click somewhere else, to save it; **Esc** leaves the old name. An empty name is not saved. The name is kept by the server: it stays when you reload the page, and it goes away with the terminal. It also works on a terminal whose shell has ended. Logs tabs keep the resource's name.
 - A gray dot means the shell has ended. The exit code appears in the tooltip on hover and is written in the terminal itself ("Ended with code N").
 - You can have up to **12** terminals at a time.
 
