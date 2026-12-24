@@ -1,11 +1,11 @@
 'use client';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Columns2, Plus } from 'lucide-react';
 import { useHiveData } from '@/lib/store';
 import { useAttention } from '@/lib/attention';
 import { useSplit } from '@/lib/split';
-import { addAgent, capacityOf, focusAgent, nextPane, removeAgent, visibleOf } from '@/lib/splitRules';
+import { addAgent, capacityOf, focusAgent, nextPane, removeAgent, tabGap, tabStop, visibleOf } from '@/lib/splitRules';
 import { movePin, pruneIds } from '@/lib/pinRules';
 import { attentionKind, dotState, reasonOf } from '@/lib/attentionRules';
 import { LAST_CHAT } from '@/lib/lastChat';
@@ -137,20 +137,45 @@ export function SplitView({ focusId }: { focusId: string }) {
   }, [panes]);
   useEffect(() => { if (panes.current) panes.current.count = shownIds.length; }, [panes, shownIds.length]);
 
-  // Panels sit in DOM order by id (moving a node would reset its scroll and focus), so Tab follows the visual order by hand.
-  const onTab = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey || !paneRoot.current) return;
-    const order = shownIds.flatMap((id) => [...(paneRoot.current!.querySelector(`[data-pane="${CSS.escape(id)}"]`)?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(shown));
-    const at = order.indexOf(document.activeElement as HTMLElement);
-    if (at < 0) return;
-    const to = order[at + (e.shiftKey ? -1 : 1)];
-    if (to) { e.preventDefault(); to.focus(); return; }
-    // Out of the panels: the first control after them, or the last one before them (the strip).
+  // Panels sit in DOM order by id (moving a node would reset its scroll and focus), so Tab follows the visual order by hand
+  // (`tabStop`): inside the panels, and when it enters them from the strip (forward) or from what follows (backward). On the
+  // document, after the handlers of the controls, so a control that uses Tab itself (preventDefault) keeps it.
+  const tabRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  tabRef.current = (e) => {
+    const box = paneRoot.current;
+    if (e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !box) return;
+    const groups = [...shownIds.map((id) => box.querySelector(`[data-pane="${CSS.escape(id)}"]`)), ...box.querySelectorAll('.sp-free')];
+    const stops = groups.flatMap((g, gi) => [...(g?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(shown).map((el) => ({ el, gi })));
+    const order = stops.map((x) => x.el);
     const all = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => shown(el) && !el.closest('[inert]'));
-    const inside = (el: HTMLElement) => paneRoot.current!.contains(el);
-    const out = e.shiftKey ? all.slice(0, all.findIndex(inside)).pop() : all.slice(all.findLastIndex(inside) + 1)[0];
-    if (out) { e.preventDefault(); out.focus(); }
+    const inside = (el: HTMLElement) => box.contains(el);
+    const cur = document.activeElement as HTMLElement | null;
+    let to: number | 'out' | null;
+    if (cur && inside(cur)) {
+      const at = order.indexOf(cur), gi = groups.findIndex((g) => g?.contains(cur));
+      if (at >= 0 || gi < 0) to = tabStop(order.length, at, e.shiftKey);
+      else {
+        // Not a stop itself (the thread, focused by `[` / `]`): its place is before the first stop that follows it, panel by panel.
+        const j = stops.findIndex((x) => x.gi > gi || (x.gi === gi && !!(cur.compareDocumentPosition(x.el) & Node.DOCUMENT_POSITION_FOLLOWING)));
+        to = tabGap(order.length, j < 0 ? order.length : j, e.shiftKey);
+      }
+    } else {
+      const i = cur ? all.indexOf(cur) : -1;
+      const next = i < 0 ? undefined : all[i + (e.shiftKey ? -1 : 1)];
+      if (!next || !inside(next)) return;
+      to = tabStop(order.length, null, e.shiftKey);
+    }
+    if (to === null) return;
+    // Out of the panels: the first control after them (or the page's first, as the browser would wrap), or the last one before them (the strip).
+    const el = to !== 'out' ? order[to]
+      : e.shiftKey ? all.slice(0, all.findIndex(inside)).pop() : (all.slice(all.findLastIndex(inside) + 1)[0] ?? all[0]);
+    if (el) { e.preventDefault(); el.focus(); }
   };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => tabRef.current(e);
+    document.addEventListener('keydown', on);
+    return () => document.removeEventListener('keydown', on);
+  }, []);
 
   const stateOf = useCallback((a: Pick<Agent, 'id' | 'status'>) => {
     const kind = attentionKind(a.status, unread[a.id]);
@@ -178,7 +203,7 @@ export function SplitView({ focusId }: { focusId: string }) {
               action={<button type="button" className="btn primary" aria-haspopup="dialog" onClick={openPicker}>{t('split.edit')}</button>} />
           </div>
         ) : (
-          <div className="sp-panes" ref={paneRoot} onKeyDown={onTab}>
+          <div className="sp-panes" ref={paneRoot}>
             {domOrder.map((id) => {
               const a = byId.get(id)!;
               return <SplitPane key={id} id={id} slot={shownIds.indexOf(id)} active={id === activeId} dot={dotState(a.status, unread[id])} state={stateOf(a)}

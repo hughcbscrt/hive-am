@@ -1,8 +1,9 @@
 // The rules of the split view of the chat (web/lib/splitRules.ts): the saved state, how many panels fit, which agent shows where
-// (`focusAgent`), adding, removing, moving and pruning the selection, and `[` / `]` between panels. No model, no browser.
+// (`focusAgent`), adding, removing, moving and pruning the selection, `[` / `]` between panels and
+// Tab in visual order (`tabStop`, `tabGap`). No model, no browser.
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-split.ts
 import './_guard.js';
-import { EMPTY_SPLIT, MAX_VISIBLE, MIN_PANE, SPLIT_KEY, addAgent, capacityOf, fallbackActive, focusAgent, nextPane, parseSplit, removeAgent, visibleOf } from '../../web/lib/splitRules.ts';
+import { EMPTY_SPLIT, MAX_VISIBLE, MIN_PANE, SPLIT_KEY, addAgent, capacityOf, fallbackActive, focusAgent, nextPane, parseSplit, removeAgent, tabGap, tabStop, visibleOf } from '../../web/lib/splitRules.ts';
 import { movePin, pruneIds } from '../../web/lib/pinRules.ts';
 let fail = 0;
 const eq = (name: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); if (!ok) fail++; };
@@ -85,5 +86,27 @@ eq('next: unknown active, right is the first', nextPane(['a', 'b'], 'x', 1), 'a'
 eq('next: unknown active, left is the last', nextPane(['a', 'b'], null, -1), 'b');
 eq('next: one panel, nothing', nextPane(['a'], 'a', 1), null);
 eq('next: no panel, nothing', nextPane([], null, -1), null);
+
+// ---- tabStop (Tab in visual order, not DOM order) ----
+// ids [A1, A2, A3] sit in the DOM sorted (A2, A1, A3) but show A1 | A2 | A3: `order` is the visual list, one control each here.
+const visual = ['A1', 'A2', 'A3'];
+const walk = (back: boolean) => { const seen: string[] = []; let at: number | null = null; for (;;) { const to = tabStop(visual.length, at, back); if (to === null || to === 'out') return [...seen, String(to)]; seen.push(visual[to]); at = to; } };
+eq('tab: from outside forward enters on the first panel and visits all in visual order', walk(false), ['A1', 'A2', 'A3', 'out']);
+eq('tab: from outside backward enters on the last panel and goes back to the first', walk(true), ['A3', 'A2', 'A1', 'out']);
+eq('tab: entering forward is the first control', tabStop(5, null, false), 0);
+eq('tab: entering backward is the last control', tabStop(5, null, true), 4);
+eq('tab: next inside', tabStop(5, 1, false), 2);
+eq('tab: previous inside', tabStop(5, 3, true), 2);
+eq('tab: past the last leaves forward', tabStop(5, 4, false), 'out');
+eq('tab: before the first leaves backward (no trap)', tabStop(5, 0, true), 'out');
+eq('tab: no controls, the browser decides', tabStop(0, null, false), null);
+eq('tab: a focus not in the list, the browser decides', tabStop(3, -1, false), null);
+// from a panel's thread (not a stop): panel A2's thread sits before A2's control, so gap 1 among A1 | A2 | A3
+eq('tab gap: forward from the second panel\'s thread is its first control', tabGap(3, 1, false), 1);
+eq('tab gap: backward from there is the previous panel\'s last control', tabGap(3, 1, true), 0);
+eq('tab gap: the first panel\'s thread backward leaves', tabGap(3, 0, true), 'out');
+eq('tab gap: after the last control forward leaves', tabGap(3, 3, false), 'out');
+eq('tab gap: after the last control backward is the last control', tabGap(3, 3, true), 2);
+eq('tab gap: out of range, the browser decides', [tabGap(3, -1, false), tabGap(3, 4, true), tabGap(0, 0, false)], [null, null, null]);
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED'); process.exit(fail ? 1 : 0);

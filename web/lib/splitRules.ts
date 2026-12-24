@@ -72,3 +72,24 @@ export function nextPane(visibleIds: string[], activeId: string | null, by: -1 |
 
 /** The active panel after the URL's agent left the selection: the first one still there, or none. */
 export const fallbackActive = (ids: string[], capacity: number): string | null => visibleOf(ids, capacity)[0] ?? null;
+
+/**
+ * Tab among the panels' controls, which sit in DOM order by id while the screen shows them by slot. `order` holds `count`
+ * controls in visual order (panel after panel, then the free slots); `at` is the focused one, or null when the focus is outside
+ * and the browser's next stop in that direction would land inside the panels. Returns the index to focus (entering forward is
+ * the first one, backward the last one), or 'out' when the key leaves the panels on that side; null leaves it to the browser.
+ */
+export function tabStop(count: number, at: number | null, back: boolean): number | 'out' | null {
+  if (count <= 0) return null;
+  if (at === null) return tabGap(count, back ? count : 0, back);
+  if (at < 0 || at >= count) return null;
+  const to = at + (back ? -1 : 1);
+  return to >= 0 && to < count ? to : 'out';
+}
+
+/** Like `tabStop` from a focus that is not a stop (a panel's thread): `gap` is its place, between stops `gap - 1` and `gap`. */
+export function tabGap(count: number, gap: number, back: boolean): number | 'out' | null {
+  if (count <= 0 || gap < 0 || gap > count) return null;
+  const to = back ? gap - 1 : gap;
+  return to >= 0 && to < count ? to : 'out';
+}
