@@ -50,7 +50,9 @@ export interface HotkeyDef { id: string; keys: KeyCap[]; label: MessageKey; grou
 export const HOTKEYS: HotkeyDef[] = [
   { id: 'palette', keys: ['Mod', 'K'], label: 'keys.open', group: 'anywhere' },
   { id: 'rail', keys: ['Mod', 'B'], label: 'keys.rail', group: 'anywhere' },
-  { id: 'unread', keys: ['Mod', '.'], label: 'keys.unread', group: 'anywhere' },
+  { id: 'unread', keys: ['Mod', '.'], label: 'keys.needing', group: 'anywhere' },
+  // Informative only: the palette handles these itself (`pinnedDigit` in lib/paletteRules.ts), `matchHotkey` never does.
+  { id: 'pinned', keys: ['1-9'], label: 'keys.pinned', group: 'anywhere' },
   { id: 'help', keys: ['?'], label: 'keys.help', group: 'outside' },
   { id: 'terminal', keys: ['Ctrl', '`'], label: 'keys.terminal', group: 'existing' },
   { id: 'close', keys: ['Esc'], label: 'keys.close', group: 'existing' },

@@ -22,6 +22,8 @@ import { useGit } from '@/lib/git/useGit';
 import { AgentForm } from '@/components/agents/AgentForm';
 import { NotebookPanel } from '@/components/agents/NotebookPanel';
 import { CloneChip, ClonesChip } from '@/components/agents/CloneTag';
+import { PinButton } from '@/components/agents/PinButton';
+import { useAttention } from '@/lib/attention';
 import { Banner, ConfirmDialog, Drawer, EmptyState, Hex, ProviderBadge, RoleChip, StatusChip, TabPanel, Tabs, WorkspaceHeader, useToast, type HeaderAction } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 
@@ -42,6 +44,7 @@ function Workspace({ id }: { id: string }) {
   const agent = useAgent(id);
   const router = useRouter();
   const toast = useToast();
+  const { visit } = useAttention();
   // The settings drawer is open only while the URL says so (?tab=config|notebook|sessions): a modal never opens by itself from a saved preference.
   const [qtab, setQtab] = useQueryState('tab', '');
   const [lastTab, setLastTab] = useState<CfgTab>('config');
@@ -71,8 +74,9 @@ function Workspace({ id }: { id: string }) {
   const closeCfg = () => { if (dirty) setAskClose(true); else setOpen(false); };
   useEffect(() => { if (open && tab === 'sessions') api.get<Sess[]>(`/agents/${id}/sessions`).then(setSessions).catch(() => undefined); }, [open, tab, id, agent?.session_id]);
 
-  // The Chat entry of the side rail comes back to the conversation that was open last.
-  useEffect(() => { if (agent) writeStored(LAST_CHAT, agent.id); }, [agent]);
+  // The Chat entry of the side rail comes back to the conversation that was open last; the palette lists the recent ones.
+  const known = !!agent;
+  useEffect(() => { if (known) { writeStored(LAST_CHAT, id); visit(id); } }, [known, id, visit]);
 
   if (!agent) return (
     <div className="page">
@@ -108,6 +112,7 @@ function Workspace({ id }: { id: string }) {
               <button type="button" aria-pressed={view === 'changes'} onClick={() => setView('changes')}>{t('git.tab.changes')}{changedCount > 0 && <span className="tabcount">{changedCount}</span>}
                 {diffComments.items.length > 0 && <span className="tabcount dc-tabcount" role="img" aria-label={t('diffc.tab', { count: diffComments.items.length })} title={t('diffc.tab', { count: diffComments.items.length })}><MessageSquare size={10} aria-hidden />{diffComments.items.length}</span>}</button>
             </div>
+            <PinButton agent={agent} />
             <TerminalButton spec={{ agentId: id }} title={t('dock.agent')} />
             <button type="button" className={`btn sm ${open ? 'primary' : ''}`} onClick={() => (open ? closeCfg() : setOpen(true))} aria-expanded={open} aria-label={t('colony.agentSettings')}><SlidersHorizontal size={14} />{t('agent.settings')}{dirty && <i className="dot run" title={t('agent.unsaved')} />}</button>
           </>}
