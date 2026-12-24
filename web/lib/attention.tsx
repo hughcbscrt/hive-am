@@ -5,7 +5,7 @@ import { readStored, writeStored } from './hooks/usePersistentState';
 import { useHiveActions, useHiveSelector } from './store';
 import { useI18n } from './i18n';
 import {
-  DISMISSED_KEY, NOTIFY_KEY, UNREAD_KEY, addNotice, dismiss as hide, markAll as clearAll, markRead as dropOne, needing as needingOf, parseDismissed, parseUnread, pruneDismissed, pruneUnread, shouldPrune, shouldRecord, tabTitle,
+  DISMISSED_KEY, NOTIFY_KEY, UNREAD_KEY, addNotice, dismiss as hide, isSeen, markAll as clearAll, markRead as dropOne, needing as needingOf, parseDismissed, parseUnread, pruneDismissed, pruneUnread, seenIds, shouldPrune, shouldRecord, tabTitle,
   type Dismissed, type Needing, type Unread,
 } from './attentionRules';
 import { MAX_PINNED, MAX_RECENT, PINNED_KEY, RECENT_KEY, movePin as shiftPin, parseIds, pruneIds, pushRecent, togglePin as flipPin } from './pinRules';
@@ -33,6 +33,8 @@ interface AttnCtx {
   /** Pinned agent ids (at most 9, the position is the key in the palette) and the last chats opened, the newest first. */
   pinned: string[]; togglePin: (id: string) => void; movePin: (id: string, by: -1 | 1) => void;
   recent: string[]; visit: (id: string) => void;
+  /** The split view says which agents are in its visible panels (null when it leaves): they count as seen instead of the route's. */
+  registerPanels: (ids: string[] | null) => void;
 }
 interface PanelCtx { open: boolean; openActivity: () => void; closeActivity: () => void; toggleActivity: () => void }
 const A = createContext<AttnCtx | null>(null);
@@ -114,18 +116,24 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [loadPins, loadRecent, loadDismissed]);
 
-  // What "seen" means: the route is that agent's chat and the tab is visible. Kept in refs for the turn listener.
+  // What "seen" means: the agent is on screen (the route's chat, or a visible panel of the split view) and the tab is visible.
+  // Kept in refs for the turn listener.
   const [visible, setVisible] = useState(true);
-  const visibleRef = useRef(true), pathRef = useRef(path);
-  pathRef.current = path;
+  const [panels, setPanels] = useState<string[] | null>(null);
+  const registerPanels = useCallback((ids: string[] | null) => setPanels((p) => (p === ids || (p && ids && p.join('\n') === ids.join('\n')) ? p : ids)), []);
+  const visibleRef = useRef(true), seenRef = useRef<string[]>([]);
   useEffect(() => {
     const read = () => { visibleRef.current = document.visibilityState === 'visible'; setVisible(visibleRef.current); };
     read();
     document.addEventListener('visibilitychange', read);
     return () => document.removeEventListener('visibilitychange', read);
   }, []);
-  const viewed = viewedAgent(path);
-  useEffect(() => { if (loaded && visible && viewed && unread[viewed]) update((u) => dropOne(u, viewed)); }, [loaded, visible, viewed, unread, update]);
+  const seen = useMemo(() => seenIds(viewedAgent(path), panels), [path, panels]);
+  seenRef.current = seen;
+  useEffect(() => {
+    if (!loaded || !visible) return;
+    for (const id of seen) if (unread[id]) update((u) => dropOne(u, id));
+  }, [loaded, visible, seen, unread, update]);
 
   // Prune once the agents are known (an empty list while loading would drop everything).
   useEffect(() => {
@@ -166,8 +174,7 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
 
   const tRef = useRef(t); tRef.current = t;
   useEffect(() => onTurnEnd((end) => {
-    const seen = viewedAgent(pathRef.current) === end.agentId && visibleRef.current;
-    if (!shouldRecord(end, seen)) return;
+    if (!shouldRecord(end, isSeen(end.agentId, seenRef.current, visibleRef.current))) return;
     update((u) => addNotice(u, end));
     const name = agent(end.agentId)?.name ?? '';
     const tr = tRef.current;
@@ -197,8 +204,8 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
     unread, needing, dismissed, dismiss,
     markRead: (id) => update((u) => dropOne(u, id)), markAll: () => update(clearAll),
     notify: notifyOn && perm === 'granted', notifyState: perm, setNotify, announce,
-    pinned: pins.ids, togglePin, movePin, recent: recents.ids, visit,
-  }), [unread, needing, dismissed, dismiss, update, notifyOn, perm, setNotify, announce, pins.ids, togglePin, movePin, recents.ids, visit]);
+    pinned: pins.ids, togglePin, movePin, recent: recents.ids, visit, registerPanels,
+  }), [unread, needing, dismissed, dismiss, update, notifyOn, perm, setNotify, announce, pins.ids, togglePin, movePin, recents.ids, visit, registerPanels]);
 
   return (
     <A.Provider value={value}>

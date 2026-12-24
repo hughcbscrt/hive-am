@@ -13,6 +13,7 @@ import { sectionById, type SectionId } from '@/lib/sections';
 import { ShellCommandsContext, useShellCommands, type ShellCommands } from '@/lib/shellCommands';
 import { HiveProvider, useHiveData } from '@/lib/store';
 import { AttentionProvider, useActivityPanel, useAttention } from '@/lib/attention';
+import { SplitProvider } from '@/lib/split';
 import { badgeOf, nextNeeding } from '@/lib/attentionRules';
 import { I18nProvider, LOCALES, useI18n } from '@/lib/i18n';
 import { Toaster, useToast } from './ui';
@@ -174,6 +175,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <HiveProvider>
         <DockProvider>
           <AttentionProvider>
+            <SplitProvider>
             <Toaster>
               <Tooltips />
               <ShellCommandsContext.Provider value={commands}>
@@ -182,6 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <Commands palette={palette} setPalette={setPalette} sheet={sheet} setSheet={setSheet} collapsed={railCollapsed} onToggleRail={toggleRail} mac={mac} />
               <TerminalDock />
             </Toaster>
+            </SplitProvider>
           </AttentionProvider>
         </DockProvider>
       </HiveProvider>
