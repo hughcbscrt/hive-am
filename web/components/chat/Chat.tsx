@@ -11,7 +11,7 @@ import { splitRuns } from '@/lib/chat/pills';
 import { planOf, type Plan } from '@/lib/chat/plan';
 import { meterLevel, type MeterLevel } from '@/lib/chat/contextMeter';
 import { sendNowState } from '@/lib/chat/sendNow';
-import { servedBy } from '@/lib/chat/tasks';
+import { servedBy, tasksPlacement } from '@/lib/chat/tasks';
 import { useIsMac } from '@/lib/hotkeys';
 import { useContextUsage } from '@/lib/hooks/useContextUsage';
 import { ago } from '@/lib/meta';
@@ -434,13 +434,28 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
     }
   }, [ctxLevel, agent.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The tasks go to a column at the right when the chat's own area is wide enough (the window does not say: the side bars and the
+  // split view take part of it). The column sits inside the measured area, so showing it never changes the decision. A hidden
+  // chat (the Changes tab) measures 0 and keeps the last placement.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<'side' | 'band'>('band');
+  useLayoutEffect(() => {
+    const el = bodyRef.current; if (!el) return;
+    const measure = () => { const w = el.getBoundingClientRect().width; if (w > 0) setPlacement(tasksPlacement(w, dense)); };
+    const ro = new ResizeObserver(measure); ro.observe(el); measure();
+    return () => ro.disconnect();
+  }, [dense]);
+  const side = placement === 'side';
+
   // The running turn already shows its own prompt; the rest of the outbox waits its turn and is shown as queued.
   const waiting = outbox.filter((p, i) => !(turn && i === outbox.findIndex((x) => x.trim() === turn.prompt.trim())));
   const isEmpty = loaded && !msgs.length && !turn && !outbox.length;
 
+  // The thread and the composer keep their place in the tree whichever way the tasks go, so the draft and the focus survive a resize.
   return (
-    <>
-      {!readOnly && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} />}
+    <div className="chat-body" ref={bodyRef}>
+      <div className="chat-main">
+      {!readOnly && !side && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} />}
       <ToolsOpen.Provider value={toolsOpen}>
       <div className="thread-wrap">
       {/* A log, announced politely only between turns: while a reply streams it is aria-live off (a token-by-token read-out is unusable); the status line below says when it starts and ends. */}
@@ -498,6 +513,8 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
       <Composer agentId={agent.id} name={agent.name} running={running} liveSource={turn && !turn.error ? turn.source : undefined} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools}
         dense={dense} inputRef={inputRef} onLeave={dense ? leave : undefined}
         ctxPct={ctx?.pct ?? null} ctxUsed={ctx?.used ?? 0} ctxWindow={ctx?.window ?? null} autocompact={agent.autocompact} />
-    </>
+      </div>
+      {!readOnly && side && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} side />}
+    </div>
   );
 }

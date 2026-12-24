@@ -1,11 +1,11 @@
-// The rules of the chat's tasks strip, context meter and "Interrupt and send" (web/lib/chat/plan.ts, tasks.ts, contextMeter.ts,
+// The rules of the chat's tasks strip (and where it goes), context meter and "Interrupt and send" (web/lib/chat/plan.ts, tasks.ts, contextMeter.ts,
 // sendNow.ts): the last to-do list of a run of blocks, the rows and the folded line of the strip, the meter's level, number, mark
 // and text, and when the button shows.
 // No model, no browser.
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-chat.ts
 import './_guard.js';
 import { latestPlan, planFinished, planOf } from '../../web/lib/chat/plan.ts';
-import { FINISHED_SHOWN, servedBy, tasksOf, tasksSummary, type TasksInput } from '../../web/lib/chat/tasks.ts';
+import { FINISHED_SHOWN, TASKS_SIDE_PX, THREAD_MIN_PX, servedBy, tasksOf, tasksPlacement, tasksSummary, type TasksInput } from '../../web/lib/chat/tasks.ts';
 import { sendNowState } from '../../web/lib/chat/sendNow.ts';
 import { meterLevel, meterMark, meterPct, meterText } from '../../web/lib/chat/contextMeter.ts';
 import { setCurrentLocale, translate } from '../../web/lib/i18n/core.ts';
@@ -100,6 +100,14 @@ setCurrentLocale('es');
 eq('summary es: plural and singular', [tasksSummary(tasksOf(input({ dispatches: ds, plan }))!, translate, () => 'hace 2 d'), tasksSummary(tasksOf(input({ dispatches: [d('queued', 'w1', 1)] }))!, translate, ago)], [['2 delegadas en curso', '1/4 hechas'], ['1 delegada en curso']]);
 eq('summary es: served and stale', [tasksSummary(serving, translate, ago), tasksSummary(donePlan, translate, () => 'hace 2 d')], [['Tarea de Maggie'], ['2/2 hechas', 'De hace 2 d']]);
 setCurrentLocale('en');
+
+// ---- tasksPlacement: a column at the right only when the thread keeps its minimum beside it ----
+eq('placement: the column is 280 px and the thread keeps 560 px', [TASKS_SIDE_PX, THREAD_MIN_PX], [280, 560]);
+eq('placement: the chat area at 1440 px with the side bars open is wide enough', tasksPlacement(920, false), 'side');
+eq('placement: exactly the thread minimum plus the column', [tasksPlacement(840, false), tasksPlacement(839, false)], ['side', 'band']);
+eq('placement: a narrow area keeps the band', tasksPlacement(700, false), 'band');
+eq('placement: a split view panel always keeps the band, however wide', [tasksPlacement(420, true), tasksPlacement(1600, true)], ['band', 'band']);
+eq('placement: no width yet is the band', tasksPlacement(0, false), 'band');
 
 // ---- meterLevel, meterPct ----
 for (const [pct, want] of [[0, 'ok'], [69.9, 'ok'], [70, 'near'], [89.9, 'near'], [90, 'full'], [100, 'full'], [130, 'full']] as const) eq(`meter: ${pct}% is ${want}`, meterLevel(pct), want);

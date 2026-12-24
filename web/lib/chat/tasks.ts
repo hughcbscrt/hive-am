@@ -29,6 +29,19 @@ export interface TasksInput {
 
 /** How many finished delegations stay listed under the open ones. */
 export const FINISHED_SHOWN = 3;
+/** Width of the tasks column at the right of the chat, open. */
+export const TASKS_SIDE_PX = 280;
+/** The narrowest the thread and the composer may get to make room for the column. */
+export const THREAD_MIN_PX = 560;
+
+/**
+ * Where the tasks go, from the width of the chat's own area (not the window's): a column at the right when the thread keeps at
+ * least `THREAD_MIN_PX` beside it, else the band above the thread. A split view panel (`dense`) always keeps the band. The width
+ * is the open column's even when it is folded, so folding or opening it never moves it.
+ */
+export function tasksPlacement(width: number, dense: boolean): 'side' | 'band' {
+  return !dense && width >= THREAD_MIN_PX + TASKS_SIDE_PX ? 'side' : 'band';
+}
 
 const DISPATCH_STATE: Record<Dispatch['status'], TaskState> = { queued: 'queued', running: 'running', done: 'done', failed: 'failed', interrupted: 'failed', cancelled: 'cancelled' };
 const PLAN_STATE: Record<PlanStatus, TaskState> = { pending: 'queued', in_progress: 'running', completed: 'done', cancelled: 'cancelled' };

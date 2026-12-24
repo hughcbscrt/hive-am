@@ -469,7 +469,7 @@ button.nav { width: 100%; border: 0; background: none; font: inherit; font-weigh
 .sbar:hover i { background: var(--ink); }
 .sessmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-small); color: var(--muted); font-weight: 500; }
 @media (max-width: 1100px) { .statspanel { grid-template-columns: 1fr; } }
-/* ---------- tasks strip (between the stats bar and the thread; not drawn when there is nothing) ---------- */
+/* ---------- tasks strip (between the stats bar and the thread, or a column at its right; not drawn when there is nothing) ---------- */
 .tk-strip { flex: none; background: var(--surface); border-bottom: 1px solid var(--line); }
 .tk-head { width: 100%; display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; padding: 7px 24px; border: 0; background: none; text-align: left; font-size: var(--fs-hint); color: var(--muted); }
 .tk-head:hover { background: var(--surface-2); } .tk-head b { color: var(--ink); font-weight: 700; } .tk-head > svg:first-child { color: var(--ink-2); }
@@ -486,6 +486,26 @@ a.tk-row { color: inherit; padding: 0 4px; margin: 0 -4px; } a.tk-row:hover { ba
 .tk-state { flex: none; display: inline-flex; align-items: center; gap: 4px; min-width: 6.5rem; font-size: var(--fs-small); font-weight: 600; color: var(--muted); }
 .tk-state.running { color: var(--honey-text); } .tk-state.done { color: var(--ok); } .tk-state.failed { color: var(--err-ink); }
 .sp-pane .tk-head { padding: 6px 14px; } .sp-pane .tk-list { padding: 0 14px 6px; } .sp-pane .tk-state { min-width: 0; }
+/* The chat's area: the thread and the composer, and the tasks column at their right when the area is wide enough (Chat.tsx measures it). */
+.chat-body { flex: 1; min-height: 0; display: flex; }
+.chat-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* Tasks column: the whole list with its own scroll; folded, a narrow strip with one button. */
+.tk-side { flex: none; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); }
+.tk-side.open { width: 280px; } .tk-side.folded { width: 44px; align-items: center; }
+.tk-side-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 14px 16px 8px; }
+.tk-side-title { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); } .tk-side-title b { color: var(--ink); font-weight: 700; }
+.tk-hide { display: inline-flex; align-items: center; gap: 2px; }
+.tk-side-sum { flex-basis: 100%; font-size: var(--fs-small); color: var(--muted); }
+.tk-side .tk-list { flex: 1; max-height: none; padding: 0 16px 16px; }
+.tk-side .tk-list ul li { border-bottom: 1px solid var(--line); }
+.tk-side .tk-row { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; }
+.tk-side a.tk-row { padding: 8px 6px; margin: 0 -6px; }
+.tk-side .tk-row .tk-who { max-width: 100%; }
+.tk-side .tk-row .tk-task { flex: none; max-width: 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--fs-small); color: var(--muted); }
+.tk-side .tk-state { min-width: 0; }
+.tk-show { margin-top: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
+.tk-show:hover { background: var(--surface-2); }
+.tk-badge { min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--honey); color: var(--honey-ink); font-size: var(--fs-micro); font-weight: 800; text-align: center; line-height: 17px; }
 
 /* ---------- context meter (composer meta row): the state is in the text and the icon, the fill colour only repeats it ---------- */
 .ctx-meter { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
