@@ -93,6 +93,12 @@ export interface FolderChanges { added: number; removed: number; files: number }
 export function sumChanges(changes: { additions: number | null; deletions: number | null }[]): FolderChanges {
   return changes.reduce((s, c) => ({ added: s.added + (c.additions ?? 0), removed: s.removed + (c.deletions ?? 0), files: s.files + 1 }), { added: 0, removed: 0, files: 0 });
 }
+/** Whether two `folder → changes` maps hold the same values, so a poll that changed nothing keeps the old object (and renders nothing). */
+export function sameChanges(a: Record<string, FolderChanges>, b: Record<string, FolderChanges>): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => { const x = a[k], y = b[k]; return !!y && x.added === y.added && x.removed === y.removed && x.files === y.files; });
+}
 
 /** How long a turn has been running, as `m min s s` (`h h m min` past an hour). */
 export function elapsed(ms: number): string {

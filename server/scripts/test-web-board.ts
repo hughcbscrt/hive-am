@@ -2,7 +2,7 @@
 // no agent in two, the order and cap of the attention cards, dismissed agents, counts, folded colonies and folder changes. No model, no browser.
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-board.ts
 import './_guard.js';
-import { ATTN_CAP, boardOf, elapsed, foldersOf, isFolded, parseFolded, parseStarts, sharedWith, startsKey, sumChanges, toggleFolded, type BoardAgent } from '../../web/lib/boardRules.ts';
+import { ATTN_CAP, boardOf, elapsed, foldersOf, isFolded, parseFolded, parseStarts, sameChanges, sharedWith, startsKey, sumChanges, toggleFolded, type BoardAgent } from '../../web/lib/boardRules.ts';
 import { dismiss, needing, parseDismissed, pruneDismissed, type Unread } from '../../web/lib/attentionRules.ts';
 let fail = 0;
 const eq = (name: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); if (!ok) fail++; };
@@ -78,6 +78,12 @@ eq('shared: how many others use it', [sharedWith(folders[0], 'a'), sharedWith(fo
 eq('folders: nine agents on one folder, one request', foldersOf(Array.from({ length: 9 }, (_, i) => fa(`x${i}`, '/same')), Array.from({ length: 9 }, (_, i) => `x${i}`)).length, 1);
 eq('changes: sums, null counts as 0, every file counted', sumChanges([{ additions: 10, deletions: 2 }, { additions: null, deletions: null }, { additions: 3, deletions: null }]), { added: 13, removed: 2, files: 3 });
 eq('changes: a clean folder', sumChanges([]), { added: 0, removed: 0, files: 0 });
+const ch = { '/a': { added: 1, removed: 2, files: 1 }, '/b': { added: 0, removed: 0, files: 0 } };
+eq('changes: same values in new objects are the same', sameChanges(ch, { '/b': { added: 0, removed: 0, files: 0 }, '/a': { added: 1, removed: 2, files: 1 } }), true);
+eq('changes: two empty maps (the server down twice) are the same', sameChanges({}, {}), true);
+eq('changes: a count, a missing folder or another folder differ', [
+  sameChanges(ch, { ...ch, '/a': { added: 1, removed: 2, files: 2 } }), sameChanges(ch, { '/a': ch['/a'] }), sameChanges({ '/a': ch['/a'] }, ch),
+  sameChanges(ch, { '/a': ch['/a'], '/c': ch['/b'] }), sameChanges(ch, {})], [false, false, false, false, false]);
 
 // ---- the timer and the running starts ----
 eq('elapsed: seconds, minutes, hours', [elapsed(0), elapsed(59_900), elapsed(134_000), elapsed(3_725_000), elapsed(-5)], ['0 s', '59 s', '2 min 14 s', '1 h 2 min', '0 s']);

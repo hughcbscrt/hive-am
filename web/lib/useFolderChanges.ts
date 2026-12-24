@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { usePolling } from './hooks/usePolling';
 import { useHiveSelector } from './store';
-import { sumChanges, type FolderChanges, type FolderUse } from './boardRules';
+import { sameChanges, sumChanges, type FolderChanges, type FolderUse } from './boardRules';
 import type { GitStatus } from './types';
 
 const EVERY = 15_000;
@@ -32,10 +32,13 @@ export function useFolderChanges(folders: FolderUse[]): Record<string, FolderCha
         return s.isRepo ? [f.cwd, sumChanges(s.changes)] as const : null;
       } catch { return null; }
     }));
-    if (my === seq.current) setGot(Object.fromEntries(pairs.filter((p): p is readonly [string, FolderChanges] => !!p)));
+    if (my !== seq.current) return;
+    const next: Record<string, FolderChanges> = Object.fromEntries(pairs.filter((p): p is readonly [string, FolderChanges] => !!p));
+    // A poll that found the same changes (or the same failures, with the server down) keeps the old object: no card renders again.
+    setGot((prev) => (sameChanges(prev, next) ? prev : next));
   }, []);
 
-  useEffect(() => { if (key) void load(); else setGot({}); }, [key, finished, load]);
+  useEffect(() => { if (key) void load(); else setGot((prev) => (Object.keys(prev).length ? {} : prev)); }, [key, finished, load]);
   usePolling(load, EVERY, { enabled: !!key, immediate: false });
   return got;
 }
