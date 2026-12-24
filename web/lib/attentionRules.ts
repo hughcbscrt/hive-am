@@ -46,9 +46,20 @@ const TRAILING = /[\s)\]"'`“”‘’«»*_\p{Extended_Pictographic}\u{FE0F}\u
 /** Lower case and letters only, with an `mcp__<server>__` prefix dropped (as components/chat/ToolCall.tsx reads tool names). */
 const toolName = (name: string): string => (/^mcp__.+?__(.+)$/.exec(name)?.[1] ?? name).toLowerCase().replace(/[^a-z]/g, '');
 
+// A Markdown fence line (``` or ~~~, up to three spaces in), opening or closing a code block.
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/** Whether the text ends with a code block, closed or still open: its last paragraph is code, not a question to you. */
+function endsWithCode(text: string): boolean {
+  const lines = text.trimEnd().split('\n');
+  let open = false;
+  for (const l of lines) if (FENCE.test(l)) open = !open;
+  return open || FENCE.test(lines[lines.length - 1]);
+}
+
 /**
  * Whether a turn seems to end by asking you something: its last block is an `AskUserQuestion` call, or the last paragraph
- * of its last text block ends with a question mark. A guess (an "Anything else?" counts), so it is always worded "seems to".
+ * of its last text block ends with a question mark (a code block there does not count, whatever its last line says).
+ * A guess (an "Anything else?" counts), so it is always worded "seems to".
  */
 export function askedQuestion(blocks: Block[]): boolean {
   const last = blocks[blocks.length - 1];
@@ -56,6 +67,7 @@ export function askedQuestion(blocks: Block[]): boolean {
   for (let i = blocks.length - 1; i >= 0; i--) {
     const b = blocks[i];
     if (b.type !== 'text') continue;
+    if (endsWithCode(b.text)) return false;
     const para = b.text.trim().split(/\n\s*\n/).pop() ?? '';
     return /[?？]$/.test(para.replace(TRAILING, ''));
   }

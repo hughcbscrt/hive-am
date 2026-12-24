@@ -106,6 +106,9 @@ eq('asks: an MCP AskUserQuestion', askedQuestion([tool('mcp__x__AskUserQuestion'
 eq('asks: AskUserQuestion not last, then a plain text', askedQuestion([tool('AskUserQuestion'), ...txt('Done.')]), false);
 eq('asks: the last text counts even after a tool', askedQuestion([...txt('¿Lo corro?'), tool('Read')]), true);
 eq('asks: no text at all', askedQuestion([tool('Read')]), false);
+for (const q of ['Corre esto:\n\n```\nnpm test -- --grep "why?"\n```', 'Listo.\n\n```sql\nSELECT 1 WHERE a = ?\n```\n', '```\nfoo?\n\nbar?\n```', '¿Lo corro?\n\n~~~\nls\n~~~', 'Mira:\n\n```ts\nconst ok = a ?'])
+  eq(`does not ask: ends with a code block ${JSON.stringify(q)}`, askedQuestion(txt(q)), false);
+eq('asks: a question after a code block still asks', askedQuestion(txt('```\nls?\n```\n\n¿Lo corro?')), true);
 
 // turnEnd and addNotice carry ask only when true, only for a done end
 eq('turnEnd: a question marks ask', turnEnd('a', turn({ blocks: txt('¿Procedo?') }), 'idle', false, NOW), { agentId: 'a', kind: 'done', source: 'user', at: NOW, snippet: '¿Procedo?', ask: true });
