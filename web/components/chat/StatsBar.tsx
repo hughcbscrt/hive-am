@@ -1,24 +1,18 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Activity, ChevronDown, Coins, Gauge, Hammer, Layers, Timer } from 'lucide-react';
-import { api } from '@/lib/api';
-import { useHive } from '@/lib/store';
+import { useLive } from '@/lib/store';
+import { useSessionStats } from '@/lib/hooks/useContextUsage';
 import { fmtCost, fmtDur, fmtTokens, totalTokens } from '@/lib/format';
 import { useI18n } from '@/lib/i18n/index';
-import type { Agent, SessionStats } from '@/lib/types';
+import type { Agent } from '@/lib/types';
 
 export function StatsBar({ agent, session }: { agent: Agent; session?: string | null }) {
   const { t } = useI18n();
-  const { finished, live } = useHive();
-  const [s, setS] = useState<SessionStats | null>(null);
+  // Shared with the chat's context meter: one request per agent and finished turn (lib/hooks/useContextUsage.ts).
+  const s = useSessionStats(agent, session);
   const [open, setOpen] = useState(false);
-  const fin = finished[agent.id] ?? 0;
-  const lv = live[agent.id];
-
-  useEffect(() => {
-    if (!agent.session_id && !session) { setS(null); return; }
-    api.get<SessionStats>(`/agents/${agent.id}/stats${session ? `?session=${encodeURIComponent(session)}` : ''}`).then(setS).catch(() => undefined);
-  }, [agent.id, agent.session_id, session, fin]);
+  const lv = useLive(agent.id);
 
   if (!s || (s.turns === 0 && !lv)) return null;
   // While a turn runs, fold its live numbers on top of the saved session totals.
