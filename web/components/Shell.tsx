@@ -13,7 +13,7 @@ import { sectionById, type SectionId } from '@/lib/sections';
 import { ShellCommandsContext, useShellCommands, type ShellCommands } from '@/lib/shellCommands';
 import { HiveProvider, useHiveData } from '@/lib/store';
 import { AttentionProvider, useActivityPanel, useAttention } from '@/lib/attention';
-import { SplitProvider } from '@/lib/split';
+import { SplitProvider, useSplit } from '@/lib/split';
 import { badgeOf, nextNeeding } from '@/lib/attentionRules';
 import { I18nProvider, LOCALES, useI18n } from '@/lib/i18n';
 import { Toaster, useToast } from './ui';
@@ -139,6 +139,7 @@ function Commands({ palette, setPalette, sheet, setSheet, collapsed, onToggleRai
   const path = usePathname();
   const toast = useToast();
   const { needing, announce } = useAttention();
+  const split = useSplit();
   // The next agent that needs you after the one on screen; with nobody, said aloud and as a toast. The list at the last jump
   // stays in memory only (never saved), so the walk goes on past an agent whose notice was cleared by opening it.
   const walked = useRef<string[]>([]);
@@ -153,7 +154,10 @@ function Commands({ palette, setPalette, sheet, setSheet, collapsed, onToggleRai
     help: () => setSheet(true),
     rail: onToggleRail,
     unread: jumpNeeding,
-  }, palette, mac);
+    // The split view registers its panels while it is mounted; with fewer than 2 the keys are left alone.
+    panePrev: () => split.panes.current?.move(-1),
+    paneNext: () => split.panes.current?.move(1),
+  }, palette, mac, () => (split.panes.current?.count ?? 0) >= 2);
   return (<>
     {palette && <CommandPalette onClose={() => setPalette(false)} collapsed={collapsed} mac={mac} onToggleRail={onToggleRail} onShortcuts={() => setSheet(true)} onJumpNeeding={jumpNeeding} />}
     {sheet && <ShortcutsSheet onClose={() => setSheet(false)} mac={mac} />}

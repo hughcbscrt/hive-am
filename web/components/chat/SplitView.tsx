@@ -1,11 +1,11 @@
 'use client';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Columns2, Plus } from 'lucide-react';
 import { useHiveData } from '@/lib/store';
 import { useAttention } from '@/lib/attention';
 import { useSplit } from '@/lib/split';
-import { addAgent, capacityOf, focusAgent, removeAgent, visibleOf } from '@/lib/splitRules';
+import { addAgent, capacityOf, focusAgent, nextPane, removeAgent, visibleOf } from '@/lib/splitRules';
 import { movePin, pruneIds } from '@/lib/pinRules';
 import { attentionKind, dotState, reasonOf } from '@/lib/attentionRules';
 import { LAST_CHAT } from '@/lib/lastChat';
@@ -16,6 +16,9 @@ import { Banner, EmptyState, useToast } from '@/components/ui';
 import { SplitPane } from './SplitPane';
 import { SplitStrip, type StripEntry } from './SplitStrip';
 import { AgentPicker } from './AgentPicker';
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), summary';
+const shown = (el: HTMLElement) => el.getClientRects().length > 0;
 
 /**
  * The split view of the chat (a mode of /agents/<id>, where <id> is the active panel): as many panels as fit the width (at most 4,
@@ -28,7 +31,7 @@ export function SplitView({ focusId }: { focusId: string }) {
   const toast = useToast();
   const { agents, ready } = useHiveData();
   const { unread, visit, announce, registerPanels } = useAttention();
-  const { ids, update, setOn } = useSplit();
+  const { ids, update, panes, setOn } = useSplit();
 
   // The area is measured, not the window: the rail, the side list (folded or not) and the terminal dock change it at runtime.
   const root = useRef<HTMLDivElement>(null);
@@ -118,6 +121,37 @@ export function SplitView({ focusId }: { focusId: string }) {
   const onAdd = useCallback((id: string) => commit((cur) => addAgent(cur, id)), [commit]);
   const onMove = useCallback((id: string, by: -1 | 1) => commit((cur) => movePin(cur, id, by)), [commit]);
 
+  // `[` and `]` (lib/hotkeys.ts through the Shell): the previous or next visible panel, with the focus on its thread so the key
+  // can be pressed again; Enter there goes to write.
+  const paneRoot = useRef<HTMLDivElement>(null);
+  const focusThread = (id: string) => paneRoot.current?.querySelector<HTMLElement>(`[data-pane="${CSS.escape(id)}"] .thread`)?.focus({ preventScroll: true });
+  const moveRef = useRef<(by: -1 | 1) => void>(() => undefined);
+  moveRef.current = (by) => {
+    const to = nextPane(shownIds, activeId, by);
+    if (!to) return;
+    go(to); focusThread(to);
+  };
+  useEffect(() => {
+    panes.current = { count: 0, move: (by) => moveRef.current(by) };
+    return () => { panes.current = null; };
+  }, [panes]);
+  useEffect(() => { if (panes.current) panes.current.count = shownIds.length; }, [panes, shownIds.length]);
+
+  // Panels sit in DOM order by id (moving a node would reset its scroll and focus), so Tab follows the visual order by hand.
+  const onTab = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey || !paneRoot.current) return;
+    const order = shownIds.flatMap((id) => [...(paneRoot.current!.querySelector(`[data-pane="${CSS.escape(id)}"]`)?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(shown));
+    const at = order.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to = order[at + (e.shiftKey ? -1 : 1)];
+    if (to) { e.preventDefault(); to.focus(); return; }
+    // Out of the panels: the first control after them, or the last one before them (the strip).
+    const all = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => shown(el) && !el.closest('[inert]'));
+    const inside = (el: HTMLElement) => paneRoot.current!.contains(el);
+    const out = e.shiftKey ? all.slice(0, all.findIndex(inside)).pop() : all.slice(all.findLastIndex(inside) + 1)[0];
+    if (out) { e.preventDefault(); out.focus(); }
+  };
+
   const stateOf = useCallback((a: Pick<Agent, 'id' | 'status'>) => {
     const kind = attentionKind(a.status, unread[a.id]);
     return a.status === 'running' ? t('status.running') : kind ? t(reasonOf(kind)) : '';
@@ -144,7 +178,7 @@ export function SplitView({ focusId }: { focusId: string }) {
               action={<button type="button" className="btn primary" aria-haspopup="dialog" onClick={openPicker}>{t('split.edit')}</button>} />
           </div>
         ) : (
-          <div className="sp-panes">
+          <div className="sp-panes" ref={paneRoot} onKeyDown={onTab}>
             {domOrder.map((id) => {
               const a = byId.get(id)!;
               return <SplitPane key={id} id={id} slot={shownIds.indexOf(id)} active={id === activeId} dot={dotState(a.status, unread[id])} state={stateOf(a)}

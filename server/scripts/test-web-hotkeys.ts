@@ -1,4 +1,5 @@
-// When the web's global shortcuts fire (web/lib/hotkeyRules.ts): Mod K / B / . and `?`, on Linux and on a Mac. No model, no browser.
+// When the web's global shortcuts fire (web/lib/hotkeyRules.ts): Mod K / B / . and `?`, on Linux and on a Mac, and `[` / `]` between
+// the panels of the split view (also typed with AltGr). No model, no browser.
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-hotkeys.ts
 import './_guard.js';
 import { HOTKEYS, isMacPlatform, keysText, matchHotkey, type KeyEnv, type KeyInfo } from '../../web/lib/hotkeyRules.ts';
@@ -67,6 +68,30 @@ eq('the palette open: Mod K closes it', matchHotkey(ctrl('k'), env({ layers: 1, 
 eq('the palette open: Mod B does nothing', matchHotkey(ctrl('b'), env({ layers: 1, paletteOpen: true, inField: true })), null);
 eq('a dialog open: ? does nothing', matchHotkey(key('?', { shiftKey: true }), env({ layers: 1 })), null);
 eq('a menu open: ? does nothing', matchHotkey(key('?', { shiftKey: true }), env({ menuOpen: true })), null);
+// `[` and `]`: the panels of the split view
+const panes = (over: Partial<KeyEnv> = {}) => env({ panes: true, ...over });
+eq('panes: [ is the previous panel', matchHotkey(key('['), panes()), 'panePrev');
+eq('panes: ] is the next panel', matchHotkey(key(']'), panes()), 'paneNext');
+eq('panes: on a Mac too', [matchHotkey(key('['), panes({ mac: true })), matchHotkey(key(']'), panes({ mac: true }))], ['panePrev', 'paneNext']);
+eq('panes: by the character, not the key (Latin American ] is on another key)', matchHotkey(key(']', { code: 'Backslash' }), panes()), 'paneNext');
+eq('panes: the split view off or with 1 panel, nothing', [matchHotkey(key('['), env()), matchHotkey(key(']'), env({ panes: false }))], [null, null]);
+eq('panes: in a text field the key is typed', [matchHotkey(key('['), panes({ inField: true })), matchHotkey(key(']'), panes({ inField: true }))], [null, null]);
+eq('panes: in the terminal or an editor, theirs', matchHotkey(key(']'), panes({ inOwn: true })), null);
+eq('panes: a layer open (palette, picker), nothing', [matchHotkey(key(']'), panes({ layers: 1 })), matchHotkey(key('['), panes({ layers: 1, paletteOpen: true, inField: true }))], [null, null]);
+eq('panes: a menu open, nothing', matchHotkey(key(']'), panes({ menuOpen: true })), null);
+eq('panes: Ctrl or ⌘ held, nothing', [matchHotkey(ctrl('['), panes()), matchHotkey(meta(']'), panes()), matchHotkey(meta('[', { ctrlKey: true }), panes({ mac: true }))], [null, null, null]);
+eq('panes: composing or repeated, nothing', [matchHotkey(key('[', { isComposing: true }), panes()), matchHotkey(key(']', { repeat: true }), panes())], [null, null]);
+eq('panes: already handled, nothing', matchHotkey(key(']', { defaultPrevented: true }), panes()), null);
+eq('panes: a plain Alt is never ours', [matchHotkey(key('[', { altKey: true }), panes()), matchHotkey(key(']', { altKey: true }), panes())], [null, null]);
+eq('panes: AltGr on Linux (AltGraph only)', matchHotkey(key('[', { altGraph: true }), panes()), 'panePrev');
+eq('panes: AltGr on Linux or macOS reported with Alt', matchHotkey(key(']', { altKey: true, altGraph: true }), panes()), 'paneNext');
+eq('panes: AltGr on Windows (Ctrl and Alt with AltGraph)', matchHotkey(key('[', { ctrlKey: true, altKey: true, altGraph: true }), panes()), 'panePrev');
+eq('panes: AltGr with ⌘, nothing', matchHotkey(key('[', { altKey: true, altGraph: true, metaKey: true }), panes()), null);
+eq('panes: AltGr in a text field is typed', matchHotkey(key('[', { ctrlKey: true, altKey: true, altGraph: true }), panes({ inField: true })), null);
+eq('panes: AltGr with the split view off, nothing', matchHotkey(key(']', { altKey: true, altGraph: true }), env()), null);
+eq('panes: AltGr does not open other shortcuts (Alt still rejects Ctrl+K)', matchHotkey(ctrl('k', { altKey: true, altGraph: true }), env()), null);
+eq('panes: { and } are not ours', [matchHotkey(key('{', { shiftKey: true }), panes()), matchHotkey(key('}', { shiftKey: true }), panes())], [null, null]);
+eq('panes: the other shortcuts still work with the split view on', [matchHotkey(ctrl('k'), panes()), matchHotkey(key('?', { shiftKey: true }), panes())], ['palette', 'help']);
 // `/` stays free for the git explorer
 eq('/ is never ours', matchHotkey(key('/'), env()), null);
 eq('Ctrl+/ is never ours', matchHotkey(ctrl('/'), env()), null);
@@ -85,4 +110,6 @@ const def = (id: string) => HOTKEYS.find((h) => h.id === id);
 eq('HOTKEYS: Mod . keeps the id unread and says "the next agent that needs you"', [def('unread')?.keys, def('unread')?.label], [['Mod', '.'], 'keys.needing']);
 eq('HOTKEYS: a row explains 1 to 9 in the palette', [def('pinned')?.keys, def('pinned')?.label], [['1-9'], 'keys.pinned']);
 eq('digits are never a global shortcut', ['1', '5', '9'].map((d) => [matchHotkey(key(d), env()), matchHotkey(ctrl(d), env()), matchHotkey(key(d), env({ layers: 1, paletteOpen: true, inField: true }))]), [[null, null, null], [null, null, null], [null, null, null]]);
+eq('HOTKEYS: the split view rows ([, ], Esc, Enter) in their own group', HOTKEYS.filter((h) => h.group === 'split').map((h) => [h.id, h.keys, h.label]),
+  [['panePrev', ['['], 'keys.panePrev'], ['paneNext', [']'], 'keys.paneNext'], ['paneLeave', ['Esc'], 'keys.paneLeave'], ['paneEnter', ['Enter'], 'keys.paneEnter']]);
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED'); process.exit(fail ? 1 : 0);
