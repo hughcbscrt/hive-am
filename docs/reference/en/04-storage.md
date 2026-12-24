@@ -216,6 +216,8 @@ View preferences only; if they are deleted, the UI works the same.
 | `hive-git-view` | JSON `{ theme, whitespace, tabSize }` | `lib/git/gitPrefs.ts`: theme, visible whitespace and tab size of the code viewer |
 | `hive-switcher-collapsed` | `1` \| `0` | `agents/[id]/page.tsx`: whether the side agent list is collapsed |
 | `hive-am.railCollapsed` | `true` \| `false` | `Shell.tsx`: whether the main sidebar is folded to icons (applied before the first paint by the inline script of `layout.tsx`) |
+| `hive-am.pinned` | JSON array of agent ids (at most 9) | `lib/attention.tsx` (rules in `lib/pinRules.ts`): pinned agents, in the order of their key `1` to `9` in the command palette; ids of deleted agents are pruned once the agents loaded |
+| `hive-am.recent` | JSON array of agent ids (at most 8) | `lib/attention.tsx`: the last chats opened, the newest first (written where `hive-am.lastChat` is); pruned like `hive-am.pinned` |
 | `hive-am.switcher.folded` | JSON array of ids | `AgentSwitcher.tsx`: the colony groups folded in the chat's side agent list, full or collapsed (colony ids and `free` for "No colony") |
 | `hive-cfg-width` | number (px) | `agents/[id]/page.tsx`: width of the agent's settings panel (dragged, via `useResizableWidth`) |
 | `hive-am.drawerWidth` | number (px) | `Dialog.tsx` (`Drawer`): width of the side drawers (dragged, via `useResizableWidth`) |

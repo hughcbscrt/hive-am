@@ -98,11 +98,11 @@ To give the screen more room, the panel button next to the hive-am name (**Colla
 
 ### Activity: what finished while you were elsewhere
 
-When an agent finishes a reply while you are not looking at its chat (you are on another screen, on another agent, or the tab is in the background), it leaves a **notice**: a green dot on its avatar (red when it needs attention) in the side list of the chat and on the Colony map, and a number on the **Activity** button. Activity is the first button at the bottom of the menu, right above **Terminal**; its badge counts the agents with something unread (green, or red when one of them failed; `99+` from 100). The browser tab says it too: `(3) hive-am`.
+When an agent finishes a reply while you are not looking at its chat (you are on another screen, on another agent, or the tab is in the background), it leaves a **notice**: a dot on its avatar in the side list of the chat, the palette, the Activity panel and the Colony map, and a number on the **Activity** button. The dot changes shape as well as color, so it reads without telling red from green: a **pulsing honey disc** while the agent works, a **red diamond** when it failed or needs attention, a **hollow green ring** when it finished and you have not read it, and the **same ring filled with honey** when its reply **seems to ask you something** (it ends with a question mark, or with a question tool). That last one is a guess from the text, so it never says the agent *asks* you, only that it seems to. Activity is the first button at the bottom of the menu, right above **Terminal**; its badge counts the agents with something unread (green, or red when one of them failed; `99+` from 100). The browser tab says it too: `(3) hive-am`.
 
 Click **Activity** to open its panel:
 
-- **Unread**: one row per agent, the most recent first, with its colony, **Finished** or **Needs attention**, how long ago and the first words of its last reply. Click a row to open that chat, or the **×** to mark it as read. **Mark all as read** clears the list.
+- **Unread**: one row per agent, the most recent first, with its colony, **Finished**, **Seems to ask you something** or **Needs attention**, how long ago and the first words of its last reply. Click a row to open that chat, or the **×** to mark it as read. **Mark all as read** clears the list.
 - **Now**: the agents working right now and the orchestrators waiting for a delegation, with what each one is doing.
 - **Browser notifications**: off by default. Switch it on to get a system notification when an agent finishes while this tab is in the background or without focus; the browser asks for permission only then. Clicking the notification opens that agent. If the browser blocks notifications for the site, the switch is disabled and says so.
 
@@ -138,13 +138,17 @@ Click **Switch theme** (at the bottom of the menu) to toggle between the light a
 
 **Jump to…**, right under **EN** / **ES** at the top of the menu, opens the command palette; so do **Ctrl K** (**⌘ K** on a Mac) from anywhere and the search button of Home. Type to filter, move with **↑** / **↓** and open with **Enter**; **Esc** (or **Ctrl K** again) closes it. With nothing typed it lists, in this order:
 
-- **Unread**: the agents with a notice, the most recent first.
+- **Pinned**: the agents you pinned (up to 9), each with its key **1** to **9**.
+- **Unread**: the agents with a notice, the most urgent first (failed, then seems to ask you something, then finished), and the most recent first inside each.
+- **Recent**: the last five chats you opened that are not pinned.
 - **More sections**: Relations, Connections, Agent types, Skills and Sessions, the sections that are not in the menu.
-- **Agents**: the first five, the ones working first, then your last chat, then the most recently active (keep typing to find the rest).
+- **Agents**: five more, the ones working first, then your last chat, then the most recently active, without repeating the pinned and recent ones (keep typing to find the rest).
 - **Go to**: the screens of the menu.
-- **Actions**: show activity, jump to the latest unread, mark all as read, collapse or expand the menu, switch theme, switch language, show or hide the terminal and the list of shortcuts.
+- **Actions**: show activity, go to the next agent that needs you (only when one does), mark all as read, collapse or expand the menu, switch theme, switch language, show or hide the terminal and the list of shortcuts.
 
-When you type, **More sections** goes away, **Agents** shows up to 50 and **Go to** lists every section. The filter looks at the name, colony, description, provider and model, without caring about capitals or accents ("agil" finds "Ágil"). Sections are also found by other words, in English and in Spanish: "telegram" or "slack" find Connections, "history" or "sesiones" find Sessions, "templates" finds Agent types. When a section was found by one of those words, the word shows next to its name.
+**Pinned agents.** Pin an agent with the star of its row in the chat's side list (it shows when you hover or focus the row, and stays on while pinned) or with the star in its chat header. With the palette open and nothing typed, **1** to **9** open the pinned agent with that number and close the palette; the order is the order you pinned them in, and unpinning one moves the next ones up. With 9 pinned, the stars of the other agents are disabled and say why. With something typed the digits are typed as usual, so to search for an agent whose name starts with a digit, type a letter first. Pinned and recent agents are kept in this browser.
+
+When you type, **Pinned**, **Recent** and **More sections** go away, a pinned agent goes before an unpinned one that matches as well, **Agents** shows up to 50 and **Go to** lists every section. The filter looks at the name, colony, description, provider and model, without caring about capitals or accents ("agil" finds "Ágil"). Sections are also found by other words, in English and in Spanish: "telegram" or "slack" find Connections, "history" or "sesiones" find Sessions, "templates" finds Agent types. When a section was found by one of those words, the word shows next to its name.
 
 The list of shortcuts opens with **?**, with the keyboard icon at the top of the menu, with the **Keyboard shortcuts** button of Home and with the action of the palette.
 
@@ -152,11 +156,14 @@ The list of shortcuts opens with **?**, with the keyboard icon at the top of the
 |---|---|
 | **Ctrl K** (**⌘ K**) | Open or close the command palette |
 | **Ctrl B** (**⌘ B**) | Collapse or expand the menu |
-| **Ctrl .** (**⌘ .**) | Open the agent with the latest unread notice |
+| **Ctrl .** (**⌘ .**) | Go to the next agent that needs you |
+| **1** to **9** | Open a pinned agent (palette open, field empty) |
 | **?** | Show the list of shortcuts (outside text fields) |
 | **Ctrl `** | Show or hide the terminal |
 | **Esc** | Close the open panel |
 | **Ctrl Enter** (**⌘ Enter**) | Send or run in editors |
+
+**Ctrl .** goes to the most urgent agent: the ones that failed (also an agent in error with no notice), then those that seem to ask you something, then those that finished unread, the most recent first. Press it again on that chat to go to the next one; it wraps around. With nobody it says **Nobody needs you right now.**
 
 On a Mac only **⌘** works (Ctrl stays for the terminal). The first three work while you type in the chat box or a search field, but not inside a terminal, the Markdown editor or a code or query editor, where those keys keep their own meaning (Ctrl+B is bold there); **Ctrl `** works everywhere. **?** is typed as a normal character inside a text field. With a dialog open the shortcuts wait until it closes, except **Ctrl K**, which closes the palette.
 

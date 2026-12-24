@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 
 - **Rename terminals.** Double-click a terminal's tab in the bottom panel, or press F2 while it has the focus, to give it a name: Enter or leaving the field saves it, Esc cancels, and an empty or unchanged name is not sent. The name is kept by the server (`PATCH /api/terminals/:id` with `{ title }`, trimmed, without control characters, up to 60 characters), so it survives a reload and goes away with the terminal; it also works on a terminal that has ended. Logs tabs keep the resource's name. Tested in `test-terminals.ts` (no model).
+- **Pinned and recent agents in the command palette.** Pin up to 9 agents with the star of their row in the chat's side list or in their chat header. With the palette open and its field empty, **1** to **9** open the pinned agent with that number; with text in the field the digit is typed as usual. With nothing typed the palette now lists **Pinned** (with their keys), **Unread** ordered by urgency, **Recent** (the last chats you opened) and then the rest; with text, a pinned agent goes first among equally good matches. Both lists live in this browser (`hive-am.pinned`, `hive-am.recent`). Tested in `test-web-palette.ts` (no model).
+
+### Changed
+
+- **Ctrl/⌘ . goes to the next agent that needs you.** It used to open the agent with the most recent notice. It now walks the agents that need you, the most urgent first: failed (also an agent in error with no notice), then the ones whose last reply **seems to ask you something** (it ends with a question, a guess that is always worded that way), then those that finished unread; press it again to go to the next one. With nobody it says **Nobody needs you right now.** aloud and as a toast. The palette action does the same. Tested in `test-web-attention.ts` and `test-web-hotkeys.ts` (no model).
+- **The status dot has a shape for each state.** Failed and finished looked almost the same to red-green color blindness (1.10:1). Now working is a pulsing disc, failed a diamond, finished unread a hollow ring and seems to ask you something the same ring filled with honey, in the side list, the palette, the Activity panel and the Colony map. Notices stored by an earlier version keep working.
 
 ## [1.15.0] - 2026-12-23
 

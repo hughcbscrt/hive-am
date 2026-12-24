@@ -98,11 +98,11 @@ Para dar más espacio a la pantalla, el botón de panel junto al nombre hive-am 
 
 ### Actividad: lo que terminó mientras mirabas otra cosa
 
-Cuando un agente termina una respuesta y no estás mirando su chat (estás en otra pantalla, en otro agente o la pestaña está en segundo plano), deja un **aviso**: un punto verde en su avatar (rojo si necesita atención) en la lista lateral del chat y en el mapa de Colonia, y un número en el botón **Actividad**. Actividad es el primer botón del pie del menú, justo encima de **Terminal**; su insignia cuenta los agentes con algo sin leer (verde, o roja si alguno falló; `99+` a partir de 100). La pestaña del navegador también lo dice: `(3) hive-am`.
+Cuando un agente termina una respuesta y no estás mirando su chat (estás en otra pantalla, en otro agente o la pestaña está en segundo plano), deja un **aviso**: un punto en su avatar en la lista lateral del chat, la paleta, el panel de Actividad y el mapa de Colonia, y un número en el botón **Actividad**. El punto cambia de forma además de color, así que se distingue sin diferenciar rojo de verde: un **disco miel que late** mientras el agente trabaja, un **rombo rojo** si falló o necesita atención, un **anillo verde hueco** si terminó y no lo has leído, y el **mismo anillo relleno de miel** si su respuesta **parece preguntarte algo** (termina con signo de interrogación o con una herramienta de pregunta). Esto último es una suposición a partir del texto, por eso nunca dice que el agente *te pregunta*, solo que lo parece. Actividad es el primer botón del pie del menú, justo encima de **Terminal**; su insignia cuenta los agentes con algo sin leer (verde, o roja si alguno falló; `99+` a partir de 100). La pestaña del navegador también lo dice: `(3) hive-am`.
 
 Haz clic en **Actividad** para abrir su panel:
 
-- **Sin leer**: una fila por agente, la más reciente arriba, con su colonia, **Terminó** o **Necesita atención**, hace cuánto y las primeras palabras de su última respuesta. Haz clic en una fila para abrir ese chat, o en la **×** para marcarla como leída. **Marcar todo como leído** vacía la lista.
+- **Sin leer**: una fila por agente, la más reciente arriba, con su colonia, **Terminó**, **Parece preguntarte algo** o **Necesita atención**, hace cuánto y las primeras palabras de su última respuesta. Haz clic en una fila para abrir ese chat, o en la **×** para marcarla como leída. **Marcar todo como leído** vacía la lista.
 - **Ahora**: los agentes que trabajan en este momento y los orquestadores que esperan una delegación, con lo que hace cada uno.
 - **Avisos del navegador**: desactivados por defecto. Actívalos para recibir una notificación del sistema cuando un agente termine con esta pestaña en segundo plano o sin foco; el navegador pide permiso solo entonces. Un clic en la notificación abre ese agente. Si el navegador bloquea las notificaciones del sitio, el interruptor queda deshabilitado y lo explica.
 
@@ -138,13 +138,17 @@ Pulsa **Cambiar tema** (abajo en el menú lateral) para alternar entre el tema c
 
 **Ir a…**, justo bajo **EN** / **ES** arriba del menú, abre la paleta de comandos; también **Ctrl K** (**⌘ K** en Mac) desde cualquier parte y el botón de búsqueda de Inicio. Escribe para filtrar, muévete con **↑** / **↓** y abre con **Enter**; **Esc** (o **Ctrl K** otra vez) la cierra. Sin texto lista, por este orden:
 
-- **Sin leer**: los agentes con aviso, el más reciente arriba.
+- **Fijados**: los agentes que fijaste (hasta 9), cada uno con su tecla **1** a **9**.
+- **Sin leer**: los agentes con aviso, el más urgente arriba (falló, luego parece preguntarte algo, luego terminó) y, dentro de cada uno, el más reciente primero.
+- **Recientes**: los últimos cinco chats que abriste y que no están fijados.
 - **Más secciones**: Relaciones, Conexiones, Tipos de agente, Skills y Sesiones, las secciones que no están en el menú.
-- **Agentes**: los cinco primeros, primero los que trabajan, luego tu último chat y luego los de actividad más reciente (sigue escribiendo para encontrar el resto).
+- **Agentes**: cinco más, primero los que trabajan, luego tu último chat y luego los de actividad más reciente, sin repetir los fijados ni los recientes (sigue escribiendo para encontrar el resto).
 - **Ir a**: las pantallas del menú.
-- **Acciones**: ver actividad, ir al último sin leer, marcar todo como leído, plegar o desplegar el menú, cambiar tema, cambiar de idioma, mostrar u ocultar el terminal y la lista de atajos.
+- **Acciones**: ver actividad, ir al siguiente agente que te necesita (solo si alguno lo hace), marcar todo como leído, plegar o desplegar el menú, cambiar tema, cambiar de idioma, mostrar u ocultar el terminal y la lista de atajos.
 
-Al escribir, **Más secciones** desaparece, **Agentes** muestra hasta 50 e **Ir a** lista todas las secciones. El filtro mira el nombre, la colonia, la descripción, el proveedor y el modelo, sin distinguir mayúsculas ni tildes ("agil" encuentra "Ágil"). Las secciones también se encuentran por otras palabras, en español y en inglés: "telegram" o "slack" encuentran Conexiones, "historial" o "sessions" encuentran Sesiones, "plantillas" encuentra Tipos de agente. Cuando una sección se encontró por una de esas palabras, la palabra aparece junto a su nombre.
+**Agentes fijados.** Fija un agente con la estrella de su fila en la lista lateral del chat (aparece al pasar el cursor o enfocar la fila, y se queda visible mientras está fijado) o con la estrella del encabezado de su chat. Con la paleta abierta y sin nada escrito, **1** a **9** abren el fijado con ese número y cierran la paleta; el orden es en el que los fijaste, y al quitar uno los siguientes suben un lugar. Con 9 fijados, las estrellas de los demás agentes quedan desactivadas y dicen por qué. Con algo escrito los dígitos se escriben normal, así que para buscar un agente cuyo nombre empieza con un dígito, escribe primero una letra. Los fijados y los recientes se guardan en este navegador.
+
+Al escribir, **Fijados**, **Recientes** y **Más secciones** desaparecen, un agente fijado va antes que uno sin fijar que coincide igual de bien, **Agentes** muestra hasta 50 e **Ir a** lista todas las secciones. El filtro mira el nombre, la colonia, la descripción, el proveedor y el modelo, sin distinguir mayúsculas ni tildes ("agil" encuentra "Ágil"). Las secciones también se encuentran por otras palabras, en español y en inglés: "telegram" o "slack" encuentran Conexiones, "historial" o "sessions" encuentran Sesiones, "plantillas" encuentra Tipos de agente. Cuando una sección se encontró por una de esas palabras, la palabra aparece junto a su nombre.
 
 La lista de atajos se abre con **?**, con el icono de teclado arriba del menú, con el botón **Atajos de teclado** de Inicio y con la acción de la paleta.
 
@@ -152,11 +156,14 @@ La lista de atajos se abre con **?**, con el icono de teclado arriba del menú, 
 |---|---|
 | **Ctrl K** (**⌘ K**) | Abrir o cerrar la paleta de comandos |
 | **Ctrl B** (**⌘ B**) | Plegar o desplegar el menú |
-| **Ctrl .** (**⌘ .**) | Abrir el agente con el aviso sin leer más reciente |
+| **Ctrl .** (**⌘ .**) | Ir al siguiente agente que te necesita |
+| **1** a **9** | Abrir un agente fijado (paleta abierta, campo vacío) |
 | **?** | Mostrar la lista de atajos (fuera de los campos de texto) |
 | **Ctrl `** | Mostrar u ocultar el terminal |
 | **Esc** | Cerrar el panel abierto |
 | **Ctrl Enter** (**⌘ Enter**) | Enviar o ejecutar en los editores |
+
+**Ctrl .** va al agente más urgente: los que fallaron (también un agente con error sin aviso), luego los que parecen preguntarte algo, luego los que terminaron sin leer, el más reciente primero. Púlsalo otra vez en ese chat para ir al siguiente; al llegar al final vuelve al primero. Si no hay nadie, dice **Nadie te necesita ahora.**
 
 En Mac solo funciona **⌘** (Ctrl queda para el terminal). Los tres primeros funcionan mientras escribes en el cuadro del chat o en un buscador, pero no dentro de un terminal, del editor Markdown ni de un editor de código o de consultas, donde esas teclas conservan su significado (ahí Ctrl+B es negrita); **Ctrl `** funciona en todas partes. Dentro de un campo de texto **?** se escribe como un carácter normal. Con un diálogo abierto los atajos esperan a que se cierre, salvo **Ctrl K**, que cierra la paleta.
 

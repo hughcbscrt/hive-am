@@ -216,6 +216,8 @@ Solo preferencias de vista; si se borran, la interfaz funciona igual.
 | `hive-git-view` | JSON `{ theme, whitespace, tabSize }` | `lib/git/gitPrefs.ts`: tema, espacios visibles y tabulador del visor de código |
 | `hive-switcher-collapsed` | `1` \| `0` | `agents/[id]/page.tsx`: si la lista lateral de agentes está contraída |
 | `hive-am.railCollapsed` | `true` \| `false` | `Shell.tsx`: si la barra lateral principal está plegada a iconos (la aplica antes del primer pintado el script en línea de `layout.tsx`) |
+| `hive-am.pinned` | arreglo JSON de ids de agentes (máximo 9) | `lib/attention.tsx` (reglas en `lib/pinRules.ts`): los agentes fijados, en el orden de su tecla `1` a `9` en la paleta de comandos; los ids de agentes borrados se podan cuando ya cargaron los agentes |
+| `hive-am.recent` | arreglo JSON de ids de agentes (máximo 8) | `lib/attention.tsx`: los últimos chats abiertos, el más nuevo primero (se escribe donde `hive-am.lastChat`); se poda como `hive-am.pinned` |
 | `hive-am.switcher.folded` | arreglo JSON de ids | `AgentSwitcher.tsx`: los grupos de colonia plegados en la lista lateral de agentes del chat, completa o contraída (ids de colonia y `free` para "Sin colonia") |
 | `hive-cfg-width` | número (px) | `agents/[id]/page.tsx`: ancho del panel de ajustes del agente (se arrastra, con `useResizableWidth`) |
 | `hive-am.drawerWidth` | número (px) | `Dialog.tsx` (`Drawer`): ancho de los paneles laterales (se arrastra, con `useResizableWidth`) |
