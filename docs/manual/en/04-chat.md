@@ -139,13 +139,13 @@ In the worker's chat, the delegated task appears as "Delegated task from *name*"
 
 ## Tasks
 
-When the agent has something in progress, a band between the statistics bar and the conversation lists it, with what exists for every provider:
+When the agent has something in progress, a column at the right of the conversation lists it, with what exists for every provider:
 
 - **Delegated**: the tasks an orchestrator handed out that are still queued or running, and the 3 latest finished ones. Each row says the worker, the task on one line and its state with an icon and a word (**Queued**, **Working**, **Done**, **Failed** or **Cancelled**; an interrupted delegation shows as failed). A row opens that worker's chat.
 - **Task from *name***: in a worker, the delegated task it is serving now.
 - **Plan**: the agent's own to-do list, only when it wrote one (Claude's `TodoWrite`, OpenCode's `todowrite`). A list that is all done says how old it is, so it does not look current; a step left in progress by a turn that already ended shows as queued, not as working.
 
-Folded, it is one line such as "Tasks · 2 delegated in progress · 3/7 done". Click it (or press Enter on it) to open or fold it; open, it shows up to 6 rows and scrolls inside. Your choice is kept per agent in this browser; until you choose, it is open while something is in progress. In a split view panel it starts folded. When there is nothing to show (a new agent, or Kiro and Cursor, which have no to-do list) the band does not appear at all. It is not shown while you read an old session.
+The column shows the whole list, with its own scroll, and under the title a line such as "2 delegated in progress · 3/7 done". **Hide** folds it into a narrow strip at the right edge with one button (it says what is hidden, and the number of delegations in progress); click it, or press Enter on it, to open the column again. When the chat area is too narrow to keep the conversation comfortable beside it (a narrow window, the side bars open on a small screen, or a split view panel), the tasks go to a band between the statistics bar and the conversation instead: folded it is one line such as "Tasks · 2 delegated in progress · 3/7 done", and open it shows up to 6 rows and scrolls inside. Open or folded is one choice for both, kept per agent in this browser; until you choose, it is open while something is in progress. In a split view panel it starts folded. When there is nothing to show (a new agent, or Kiro and Cursor, which have no to-do list) neither the column nor the band appears, and the conversation takes the whole width. They are not shown while you read an old session.
 
 ## Each answer: the footer
 

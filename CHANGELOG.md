@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ### Changed
 
+- **The tasks go at the right of the chat.** With room for it (the chat area, not the window, at least 840 px: the conversation keeps 560 px beside a 280 px column), the tasks are a column at the right of the conversation with the whole list and its own scroll, instead of the band above it; the composer stays under the conversation. **Hide** folds it into a narrow strip with one button that says what it hides; open or folded is still kept per agent (`hive-am.tasks.<id>`). In a split view panel or a narrow area the band above stays as before, and with nothing to show there is no column. The rule is `tasksPlacement`, tested in `test-web-chat.ts` (no model).
 - **The per-agent queue is an explicit list.** It was a promise chain with a counter; now turns wait in a list run by one loop, so a message can go first. A queued delegation that is cancelled leaves the list and settles at once instead of when its turn came. The order of turns, the `status` events and the queue count right after a send are as before (`test-dispatch-cancel.ts`, `test-runtime-recovery.ts` and `test-schedules.ts` pass unchanged). The unused `clearQueue` parameter of `stopAgent` is gone; **Stop** still leaves queued messages.
 
 ### Fixed
