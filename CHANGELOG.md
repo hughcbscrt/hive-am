@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-24
+
 ### Added
 
 - **Interrupt and send.** While the agent works and something is typed, a secondary button left of Send (and **Ctrl/⌘+Shift+Enter** in the box) stops the turn in progress and sends the message **before** everything already queued, which keeps its order behind it. What was in flight (the running tool, the half-written answer) is lost, and the label and tooltip say so; **Enter** still queues. It is refused while the agent serves a delegated task (the button is dimmed with the reason and the server answers 409), because stopping it would fail the orchestrator's task. `POST /api/agents/:id/messages` takes `priority: 'now'` (absent or `'queue'` as before, anything else is 400) and answers `interrupted`. Tested in the new `test-runtime-sendnow.ts` and in `test-web-chat.ts` (no model).
@@ -416,7 +418,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.18.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/hughcbscrt/hive-am/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/hughcbscrt/hive-am/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/hughcbscrt/hive-am/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/hughcbscrt/hive-am/compare/v1.15.0...v1.16.0
