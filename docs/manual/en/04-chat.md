@@ -8,12 +8,13 @@ When you open an agent you reach its screen: the conversation with it, a bar wit
 
 ## The header
 
-At the top you see the agent's name, role, provider, model and status (for example **Idle**). On the right there are five controls:
+At the top you see the agent's name, role, provider, model and status (for example **Idle**). On the right there are six controls:
 
 | Control | What it does |
 |---|---|
 | **New conversation** | Starts a new conversation with the agent (see below) |
 | **Chat** / **Changes** | Switches between the conversation and the git changes explorer for the agent's folder. **Changes** shows the number of modified files. See [Changes explorer](11-changes-explorer-git.md) |
+| **Split view** | Shows several agents' chats side by side (see [Split view](#split-view) below). Pressed while the view is on |
 | Star | Pins or unpins the agent: pinned agents open with **1** to **9** from the command palette (up to 9; see [chapter 1](01-getting-started.md)) |
 | **Terminal** | Opens a terminal in the agent's folder. See [Terminals](12-terminals.md) |
 | **Settings** | Opens the agent's settings panel. See [Agents](03-agents.md) |
@@ -31,6 +32,18 @@ To the left of the conversation there is a list of all your agents, grouped by c
 - The dot on the avatar has a shape for each state: a pulsing honey disc while the agent works, a red diamond when it needs attention, a hollow green ring when it finished and you have not seen it yet, and that ring filled with honey when its reply seems to ask you something (see **Activity** in [chapter 1](01-getting-started.md)). Screen readers hear the state too.
 - Hovering or focusing a row shows a star at its top right corner that pins or unpins the agent (a pinned agent keeps its star visible). The row does not change height. A colony heading shows a small pill with a dot and the number of agents with something unread (red if one of them failed), folded or not.
 - The button in the list header collapses it to a narrow column with just the initials. It stays grouped by colony: each group starts with a short heading (the colony's initials, in its color, and how many agents it has; the full name on hover; a green or red dot when one of its agents has something unread) that folds or unfolds it the same way, and what you fold there is folded in the full list too. Your choice is remembered.
+
+## Split view
+
+To follow and answer several agents at once, press **Split view** in the chat header. The address stays the agent's (`/agents/<id>`), and that agent's chat becomes the **active panel**; what you open from the side list, the command palette, **Ctrl/⌘ .**, a notice or the Board goes into the view instead of replacing it.
+
+- **How many panels.** As many as fit the width of the chat area, up to 4, each at least 420 px wide: with the menu and the side list open at 1440 px you see 2; folding both, 3; at 1920 px with both folded, 4. Narrower than 840 px there is room for one only, and the view says so (**There is no room to split. Widen the window or fold the side bars.**); your selection is kept. On a phone sized window (760 px or less) the button is not offered and the plain chat shows.
+- **Choosing agents.** There is no limit on how many you choose. The strip above the panels lists every chosen agent in order with its state dot and a short state (**Working**, **Failed**, **Seems to ask you something**, **Finished, unread**); the ones without a panel are dimmed and keep their dot, so one that fails is never out of sight. Click a dimmed one to swap it with the active panel. **Choose agents** (at the right of the strip, or **+ Add an agent** in a free slot) opens a list: at the top the chosen agents with buttons to move each one earlier or later or remove it, below all your agents by colony, with **Add** (one already chosen says **In the view**). Everything works with the keyboard.
+- **Opening another agent.** If it already has a panel, that panel becomes active; if it waits in the strip, it swaps places with the active panel; if it is not chosen, it takes a free slot or, with none, the active panel's place (the agent that was there moves to the end of the strip).
+- **Each panel** has a one line header with the avatar and its dot, the name, the state, **Open full screen** and **Remove from view**, and below it the agent's own chat with its own text box and draft. The active panel has a honey border and a tinted header. What you type always goes to the agent of the panel you are typing in; clicking in a panel makes it active.
+- **Keyboard.** Outside a text field, **[** and **]** move to the previous or next panel (also when your layout types them with AltGr) and leave the focus on its conversation; **Enter** there goes to its text box and **Esc** in the text box comes back. The shortcuts sheet (**?**) lists them.
+- **Notices.** The agents in visible panels count as seen: when one of them finishes, no notice is left. An agent waiting in the strip keeps collecting its notice until it gets a panel.
+- **Turning it off.** Press **Split view** again (the first control of the strip) or **Open full screen** on a panel: you get the normal chat of that agent, and the selection stays for the next time. Everything is kept in this browser.
 
 ## Send messages
 
