@@ -170,4 +170,16 @@ eq('via: a screen found by name goes before one found by keyword', ids(paletteSe
 eq('via: never with an empty query', paletteSections(input({})).items.some((i) => i.kind === 'screen' && i.via !== undefined), false);
 // the Keyboard shortcuts action, by its label in each language
 for (const [query, dict] of [['shortcuts', en], ['keyboard', en], ['atajos', es], ['teclado', es]] as const) eq(`action: "${query}" finds Keyboard shortcuts`, ids(paletteSections(input({ query, actions: actionsIn(dict) })), 'actions'), ['x:shortcuts']);
+// the split view action: only on an agent's chat, found by "split" or "dividida" in either language
+const splitIn = (dict: Dict, on = false) => [...actionsIn(dict), { id: 'split', label: dict[on ? 'cmd.act.splitOff' : 'cmd.act.split'], needsAgentRoute: true, keywords: ['split', 'dividida', 'split view', 'vista dividida'] }];
+eq('split: not offered off an agent route', ids(paletteSections(input({ actions: splitIn(en) })), 'actions')?.includes('x:split'), false);
+eq('split: offered on an agent route', ids(paletteSections(input({ actions: splitIn(en), agentRoute: true })), 'actions')?.includes('x:split'), true);
+for (const [lang, dict] of [['en', en], ['es', es]] as const) {
+  for (const query of ['split', 'dividida', 'Split view', 'Vista dividida']) {
+    eq(`split ${lang}: "${query}" finds it on an agent route`, ids(paletteSections(input({ query, actions: splitIn(dict), agentRoute: true })), 'actions'), ['x:split']);
+    eq(`split ${lang}: "${query}" finds nothing off an agent route`, ids(paletteSections(input({ query, actions: splitIn(dict) })), 'actions'), null);
+  }
+  eq(`split ${lang}: with the mode on the label says turn off and still matches`, ids(paletteSections(input({ query: 'dividida', actions: splitIn(dict, true), agentRoute: true })), 'actions'), ['x:split']);
+}
+eq('split: keywords never add an action to an empty query twice', ids(paletteSections(input({ actions: splitIn(en), agentRoute: true })), 'actions')?.filter((k) => k === 'x:split').length, 1);
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED'); process.exit(fail ? 1 : 0);

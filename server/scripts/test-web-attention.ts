@@ -3,7 +3,7 @@
 import './_guard.js';
 import {
   MAX_AGE_MS, SNIPPET_MAX, addNotice, askedQuestion, attentionKind, attentionRank, badgeOf, dotState, markAll, markRead, needing, nextNeeding, orderedNotices, parseUnread,
-  pruneUnread, reasonOf, shouldPrune, shouldRecord, snippetOf, statusLine, tabTitle, turnEnd,
+  isSeen, pruneUnread, reasonOf, seenIds, shouldPrune, shouldRecord, snippetOf, statusLine, tabTitle, turnEnd,
   type StatusInput, type TurnLike, type Unread,
 } from '../../web/lib/attentionRules.ts';
 import { setCurrentLocale, translate } from '../../web/lib/i18n/core.ts';
@@ -24,12 +24,26 @@ eq('turnEnd: keeps the source', turnEnd('a', turn({ source: 'dispatch' }), 'idle
 eq('turnEnd: an idle end does not use the error as excerpt', turnEnd('a', turn({ error: 'old' }), 'idle', false, NOW)?.snippet, 'All done.');
 
 // shouldRecord
-const end = (kind: 'done' | 'error', source: 'user' | 'dispatch') => ({ agentId: 'a', kind, source, at: NOW, snippet: '' });
+const end = (kind: 'done' | 'error', source: 'user' | 'dispatch', agentId = 'a') => ({ agentId, kind, source, at: NOW, snippet: '' });
 eq('shouldRecord: seen, no', shouldRecord(end('done', 'user'), true), false);
 eq('shouldRecord: seen error, no', shouldRecord(end('error', 'user'), true), false);
 eq('shouldRecord: delegated and fine, no', shouldRecord(end('done', 'dispatch'), false), false);
 eq('shouldRecord: delegated and failed, yes', shouldRecord(end('error', 'dispatch'), false), true);
 eq('shouldRecord: own turn not seen, yes', shouldRecord(end('done', 'user'), false), true);
+
+// seen: the route's agent, or the visible panels of the split view
+eq('seenIds: the route only', seenIds('a', null), ['a']);
+eq('seenIds: no agent route', seenIds(null, null), []);
+eq('seenIds: the panels override the route', seenIds('a', ['a', 'b']), ['a', 'b']);
+eq('seenIds: registered panels that do not hold the route agent', seenIds('x', ['a', 'b']), ['a', 'b']);
+eq('seenIds: registered but empty (invitation): nobody', seenIds('a', []), []);
+eq('isSeen: the non-active visible panel is seen', isSeen('b', seenIds('a', ['a', 'b']), true), true);
+eq('isSeen: an agent in a hidden strip entry is not', isSeen('c', seenIds('a', ['a', 'b']), true), false);
+eq('isSeen: the tab hidden, nobody', isSeen('a', seenIds('a', ['a', 'b']), false), false);
+eq('isSeen: split view off, the route agent', [isSeen('a', seenIds('a', null), true), isSeen('b', seenIds('a', null), true)], [true, false]);
+eq('turn end in the non-active visible panel: no notice', shouldRecord(end('done', 'user', 'b'), isSeen('b', seenIds('a', ['a', 'b']), true)), false);
+eq('turn end in a hidden strip entry: a notice', shouldRecord(end('done', 'user', 'c'), isSeen('c', seenIds('a', ['a', 'b']), true)), true);
+eq('turn end with the split view off on another agent: a notice', shouldRecord(end('done', 'user', 'b'), isSeen('b', seenIds('a', null), true)), true);
 
 // addNotice: one per agent
 let u: Unread = {};

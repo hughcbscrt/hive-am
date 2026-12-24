@@ -4,8 +4,8 @@ import { Modal } from './ui';
 import { HOTKEYS, type HotkeyDef, type KeyCap } from '@/lib/hotkeyRules';
 import { useI18n } from '@/lib/i18n';
 
-const GROUPS: { id: HotkeyDef['group']; label: 'keys.group.anywhere' | 'keys.group.outside' | 'keys.group.existing' }[] = [
-  { id: 'anywhere', label: 'keys.group.anywhere' }, { id: 'outside', label: 'keys.group.outside' }, { id: 'existing', label: 'keys.group.existing' },
+const GROUPS: { id: HotkeyDef['group']; label: 'keys.group.anywhere' | 'keys.group.outside' | 'keys.group.split' | 'keys.group.existing' }[] = [
+  { id: 'anywhere', label: 'keys.group.anywhere' }, { id: 'outside', label: 'keys.group.outside' }, { id: 'split', label: 'keys.group.split' }, { id: 'existing', label: 'keys.group.existing' },
 ];
 
 /** `?`: every shortcut, from the same list the rules use. Keys read ⌘ or Ctrl as on this computer, and "Command K" / "Control K" aloud. */

@@ -8,12 +8,13 @@ Al abrir un agente llegas a su pantalla: la conversación con él, una barra con
 
 ## La cabecera
 
-Arriba ves el nombre del agente, su rol, el proveedor, el modelo y su estado (por ejemplo **Inactivo**). A la derecha hay cinco controles:
+Arriba ves el nombre del agente, su rol, el proveedor, el modelo y su estado (por ejemplo **Inactivo**). A la derecha hay seis controles:
 
 | Control | Para qué sirve |
 |---|---|
 | **Nueva conversación** | Empieza una conversación nueva con el agente (ver más abajo) |
 | **Chat** / **Cambios** | Alterna entre la conversación y el explorador de cambios git de la carpeta del agente. **Cambios** muestra el número de archivos modificados. Ver [Explorador de cambios](11-explorador-de-cambios-git.md) |
+| **Vista dividida** | Muestra los chats de varios agentes lado a lado (ver [Vista dividida](#vista-dividida) más abajo). Queda presionado mientras la vista está activa |
 | Estrella | Fija o quita de los fijados al agente: los fijados se abren con **1** a **9** desde la paleta de comandos (hasta 9; ver [capítulo 1](01-primeros-pasos.md)) |
 | **Terminal** | Abre una terminal en la carpeta del agente. Ver [Terminales](12-terminales.md) |
 | **Ajustes** | Abre el panel de ajustes del agente. Ver [Agentes](03-agentes.md) |
@@ -31,6 +32,18 @@ A la izquierda de la conversación hay una lista con todos tus agentes, agrupado
 - El punto del avatar tiene una forma por estado: un disco miel que late mientras el agente trabaja, un rombo rojo si necesita atención, un anillo verde hueco si terminó y aún no lo viste, y ese anillo relleno de miel si su respuesta parece preguntarte algo (ver **Actividad** en el [capítulo 1](01-primeros-pasos.md)). Los lectores de pantalla también oyen el estado.
 - Al pasar el cursor o enfocar una fila aparece una estrella en su esquina superior derecha que fija o quita de los fijados al agente (un agente fijado deja su estrella visible). La fila no cambia de alto. El encabezado de una colonia muestra una pequeña píldora con un punto y el número de agentes con algo sin leer (roja si alguno falló), plegado o no.
 - El botón de la cabecera de la lista la contrae a una columna estrecha con solo las iniciales. Sigue agrupada por colonia: cada grupo empieza con un encabezado corto (las iniciales de la colonia, en su color, y cuántos agentes tiene; el nombre completo al pasar el mouse; un punto verde o rojo si alguno de sus agentes tiene algo sin leer) que lo pliega o despliega igual, y lo que pliegas ahí queda plegado también en la lista completa. Tu elección se recuerda.
+
+## Vista dividida
+
+Para seguir y contestar a varios agentes a la vez, presiona **Vista dividida** en la cabecera del chat. La dirección sigue siendo la del agente (`/agents/<id>`) y su chat pasa a ser el **panel activo**; lo que abras desde la lista lateral, la paleta de comandos, **Ctrl/⌘ .**, un aviso o el Tablero entra en la vista en lugar de reemplazarla.
+
+- **Cuántos paneles.** Los que quepan en el ancho del área del chat, hasta 4, de al menos 420 px cada uno: con el menú y la lista lateral abiertos a 1440 px ves 2; plegando ambos, 3; a 1920 px con ambos plegados, 4. Con menos de 840 px solo cabe uno y la vista lo dice (**No hay espacio para dividir. Ensancha la ventana o pliega las barras.**); tu selección se conserva. En una ventana del tamaño de un teléfono (760 px o menos) el botón no aparece y se ve el chat normal.
+- **Elegir agentes.** No hay límite de cuántos eliges. La tira sobre los paneles lista a todos los elegidos en orden con su punto de estado y un estado corto (**Trabajando**, **Falló**, **Parece preguntarte algo**, **Terminó, sin leer**); los que no tienen panel se ven atenuados y conservan su punto, así que uno que falla nunca queda fuera de vista. Haz clic en uno atenuado para intercambiarlo con el panel activo. **Elegir agentes** (a la derecha de la tira, o **+ Agregar un agente** en un hueco libre) abre una lista: arriba los elegidos, con botones para moverlos antes o después o quitarlos; abajo todos tus agentes por colonia, con **Agregar** (uno ya elegido dice **En la vista**). Todo funciona con el teclado.
+- **Abrir otro agente.** Si ya tiene panel, ese panel pasa a ser el activo; si espera en la tira, cambia de lugar con el panel activo; si no está elegido, ocupa un hueco libre o, si no hay, el lugar del panel activo (el agente que estaba ahí pasa al final de la tira).
+- **Cada panel** tiene una cabecera de una línea con el avatar y su punto, el nombre, el estado, **Abrir a pantalla completa** y **Quitar de la vista**, y debajo el chat del agente con su propio cuadro de texto y su borrador. El panel activo tiene un borde miel y la cabecera tintada. Lo que escribes siempre va al agente del panel donde escribes; hacer clic en un panel lo vuelve activo.
+- **Teclado.** Fuera de un campo de texto, **[** y **]** pasan al panel anterior o al siguiente (también si tu distribución los escribe con AltGr) y dejan el foco en su conversación; **Enter** ahí entra a su cuadro de texto y **Esc** en el cuadro de texto regresa. La hoja de atajos (**?**) los muestra.
+- **Avisos.** Los agentes de los paneles visibles cuentan como vistos: cuando uno termina, no deja aviso. Un agente que espera en la tira sigue juntando su aviso hasta que tiene panel.
+- **Desactivarla.** Presiona otra vez **Vista dividida** (el primer control de la tira) o **Abrir a pantalla completa** en un panel: vuelves al chat normal de ese agente y la selección se queda para la próxima vez. Todo se guarda en este navegador.
 
 ## Enviar mensajes
 

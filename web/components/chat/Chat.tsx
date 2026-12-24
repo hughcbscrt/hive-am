@@ -189,9 +189,11 @@ interface Pic { id: string; name: string; data: string; type: string; size: numb
 const MAX_FILES = 5, MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Owns the draft text, so each keystroke re-renders only this small box. */
-const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools }: {
+const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools, dense, inputRef, onLeave }: {
   agentId: string; name: string; running: boolean; queued: number; readOnly: boolean;
   onSend: (prompt: string, files?: { name: string; data: string; type: string }[]) => Promise<boolean>; onStop: () => void; toolsOpen: boolean | null; onToggleTools: () => void;
+  /** A panel of the split view: the short hint, and Escape leaves the field for the thread (`onLeave`). */
+  dense?: boolean; inputRef: MutableRefObject<HTMLTextAreaElement | null>; onLeave?: () => void;
 }) {
   const { t } = useI18n();
   const view = useChatView();
@@ -200,7 +202,7 @@ const Composer = memo(function Composer({ agentId, name, running, queued, readOn
   const [images, setImages] = useState<Pic[]>([]);
   const [over, setOver] = useState(false);
   const toast = useToast();
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const ref = inputRef;
   const pick = useRef<HTMLInputElement>(null);
   const grow = () => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 200) + 'px'; } };
   // Files come from paste (Ctrl+V, or ⌘+V on a Mac: pictures and copied files), from dropping them on the box, or from the clip button.
@@ -239,12 +241,16 @@ const Composer = memo(function Composer({ agentId, name, running, queued, readOn
           <button type="button" className="btn ghost icon" onClick={() => pick.current?.click()} aria-label={t('chat.img.attach')} title={t('chat.img.attach')}><Paperclip size={18} /></button>
           <textarea ref={ref} rows={1} onPaste={onPaste} value={text} placeholder={running ? t('chat.queuePlaceholder') : t('chat.placeholder', { name })} aria-label={t('chat.messageLabel')}
             onChange={(e) => { setText(e.target.value); grow(); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); }
+              else if (e.key === 'Escape' && onLeave) { e.preventDefault(); onLeave(); }
+            }} />
           {running && <button className="btn" onClick={onStop} aria-label={t('chat.stop')}><Square size={14} fill="currentColor" />{t('chat.stop')}</button>}
           <button className="btn primary icon" onClick={() => void send()} disabled={!text.trim() && !images.length} aria-label={t('chat.send')}><ArrowUp size={18} /></button>
         </div>
       )}
-      <div className="composer-meta"><span>{t('chat.keys')}</span>
+      <div className="composer-meta"><span>{dense ? t('chat.keysShort') : t('chat.keys')}</span>
         <div className="seg sm" role="group" aria-label={t('chat.view')}>
           <button type="button" aria-pressed={view === 'normal'} onClick={() => setChatView('normal')}>{t('chat.view.normal')}</button>
           <button type="button" aria-pressed={view === 'compact'} onClick={() => setChatView('compact')}>{t('chat.view.compact')}</button>
@@ -258,7 +264,12 @@ export type SendResult = { ok: true } | { ok: false; error: string };
 /** What other parts of the agent page can do with its chat: send a message the same way the box does (bubble, queue, undo on failure). */
 export interface ChatApi { send: (prompt: string, opts?: { quiet?: boolean }) => Promise<SendResult> }
 
-export function Chat({ agent, sessionOverride, apiRef }: { agent: Agent; sessionOverride?: string | null; apiRef?: MutableRefObject<ChatApi | null> }) {
+/**
+ * `dense`: a panel of the split view (shorter hint, narrower paddings in globals.css; Enter on the thread goes to the composer and
+ * Escape in the composer comes back). `announce`: says when a turn starts and ends (only the active panel, so four panels do
+ * not repeat the same event).
+ */
+export function Chat({ agent, sessionOverride, apiRef, dense = false, announce = true }: { agent: Agent; sessionOverride?: string | null; apiRef?: MutableRefObject<ChatApi | null>; dense?: boolean; announce?: boolean }) {
   const { t } = useI18n();
   const { agents } = useHiveData(); // not `live`: the stream must not re-render this through the app-wide context
   const { clearLive } = useHiveActions();
@@ -273,6 +284,8 @@ export function Chat({ agent, sessionOverride, apiRef }: { agent: Agent; session
   const [outbox, setOutbox] = useState<string[]>([]);
   const [toolsOpen, setToolsOpen] = useState<boolean | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const leave = useCallback(() => threadRef.current?.focus(), []);
   const stick = useRef(true);
   const lastTop = useRef(0);
   // A scroll that goes up only counts as the person scrolling when a gesture (touch, pointer, scrollbar drag) just happened: when a turn ends the live reply is swapped for the saved one,
@@ -365,7 +378,11 @@ export function Chat({ agent, sessionOverride, apiRef }: { agent: Agent; session
       {/* A log, announced politely only between turns: while a reply streams it is aria-live off (a token-by-token read-out is unusable); the status line below says when it starts and ends. */}
       <div className="thread" ref={threadRef} role="log" aria-label={t('fa.chat.log', { name: agent.name })} aria-live={turn ? 'off' : 'polite'} aria-relevant="additions" tabIndex={-1}
         onWheel={(e) => { if (e.deltaY < 0 && scrollable()) release(); }} onTouchStart={touched} onTouchMove={touched} onPointerDown={touched} onPointerMove={(e) => { if (e.buttons) touched(); }}
-        onKeyDown={(e) => { if (['PageUp', 'ArrowUp', 'Home'].includes(e.key) && !(e.target instanceof HTMLTextAreaElement) && scrollable()) release(); }}
+        onKeyDown={(e) => {
+          if (['PageUp', 'ArrowUp', 'Home'].includes(e.key) && !(e.target instanceof HTMLTextAreaElement) && scrollable()) release();
+          // In a split view panel, Enter on the thread itself (not on a control inside it) goes to write.
+          else if (dense && e.key === 'Enter' && e.target === e.currentTarget && inputRef.current) { e.preventDefault(); inputRef.current.focus(); }
+        }}
         // Opening or folding a pill of an earlier reply changes the height under it: the view stays where the person is reading instead of following the bottom.
         onClickCapture={(e) => { const pill = (e.target as Element).closest('.pill'); if (pill && !pill.closest('[data-live]')) release(); }}
         onScroll={(e) => { const el = e.currentTarget;
@@ -409,8 +426,9 @@ export function Chat({ agent, sessionOverride, apiRef }: { agent: Agent; session
       {away && <button type="button" className="btn sm chat-jump" onClick={toBottom}><ArrowDown size={14} aria-hidden />{t('fa.chat.jump')}</button>}
       </div>
       </ToolsOpen.Provider>
-      <span className="chat-sr" role="status">{turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : ''}</span>
-      <Composer agentId={agent.id} name={agent.name} running={running} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools} />
+      {announce && <span className="chat-sr" role="status">{turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : ''}</span>}
+      <Composer agentId={agent.id} name={agent.name} running={running} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools}
+        dense={dense} inputRef={inputRef} onLeave={dense ? leave : undefined} />
     </>
   );
 }

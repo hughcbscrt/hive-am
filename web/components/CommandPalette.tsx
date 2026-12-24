@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { useHiveData } from '@/lib/store';
 import { useActivityPanel, useAttention } from '@/lib/attention';
@@ -12,6 +12,7 @@ import { LAST_CHAT, chatHref } from '@/lib/lastChat';
 import { SECTIONS } from '@/lib/sections';
 import { flipTheme } from '@/lib/theme';
 import { useDock } from '@/lib/dock';
+import { useSplit } from '@/lib/split';
 import { useI18n } from '@/lib/i18n';
 import { PROVIDERS, ago } from '@/lib/meta';
 import type { MessageKey } from '@/lib/i18n';
@@ -25,6 +26,8 @@ const SECTION_LABEL: Record<PaletteSection['id'], MessageKey> = {
   pinned: 'cmd.group.pinned', unread: 'attn.unread.head', recent: 'cmd.group.recent', more: 'cmd.group.more', agents: 'nav.agents', screens: 'cmd.group.screens', actions: 'cmd.group.actions',
 };
 const ACTION_KEYS: Record<string, string> = { jumpNeeding: 'unread', rail: 'rail', terminal: 'terminal', shortcuts: 'help' };
+// The split view action is found by its name in either language, whatever the interface's.
+const SPLIT_WORDS = ['split', 'split view', 'dividida', 'vista dividida'];
 
 /**
  * Ctrl/⌘ K: jump to an agent, a screen or an action from anywhere. A Dialog (focus trap, Escape, focus back to the opener)
@@ -37,6 +40,8 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
   const { unread, needing, pinned, recent, markAll } = useAttention();
   const { openActivity } = useActivityPanel();
   const dock = useDock();
+  const split = useSplit();
+  const routeAgent = /^\/agents\/([^/]+)/.exec(usePathname() ?? '')?.[1] ?? null;
   const [lastChat] = usePersistentState<string>(LAST_CHAT, '');
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -48,9 +53,10 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
     { id: 'markAll', label: t('attn.markAll'), needsUnread: true }, { id: 'rail', label: collapsed ? t('nav.expand') : t('nav.collapse') },
     { id: 'theme', label: t('nav.switchTheme') }, { id: 'language', label: t('cmd.act.language') },
     { id: 'terminal', label: t('keys.terminal') }, { id: 'shortcuts', label: t('cmd.act.shortcuts') },
+    ...(split.phone ? [] : [{ id: 'split', label: split.on ? t('cmd.act.splitOff') : t('cmd.act.split'), needsAgentRoute: true, keywords: SPLIT_WORDS }]),
   ];
   const providerNames = useMemo(() => Object.fromEntries(Object.entries(PROVIDERS).map(([k, v]) => [k, v.label])), []);
-  const { sections, items, more } = paletteSections({ query, ready, agents, colonies, unread, lastChat, pinned, recent, anyNeeding: needing.length > 0, goTo, actions, providerNames });
+  const { sections, items, more } = paletteSections({ query, ready, agents, colonies, unread, lastChat, pinned, recent, anyNeeding: needing.length > 0, agentRoute: !!routeAgent, goTo, actions, providerNames });
   // The digits follow the Pinned rows on screen (deleted agents are already out of them).
   const pinRows = sections.find((s) => s.id === 'pinned')?.items.map((i) => (i.kind === 'pinned' ? i.agent.id : '')) ?? [];
   const cur = items.length ? Math.min(active, items.length - 1) : -1;
@@ -72,6 +78,7 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
       case 'language': return setLocale(locale === 'en' ? 'es' : 'en');
       case 'terminal': return dock.toggle();
       case 'shortcuts': return onShortcuts();
+      case 'split': return split.on ? split.setOn(false) : routeAgent && split.turnOn(routeAgent);
     }
   };
   const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {

@@ -12,6 +12,8 @@ import { LAST_CHAT } from '@/lib/lastChat';
 import { writeStored } from '@/lib/hooks/usePersistentState';
 import { useQueryState } from '@/lib/hooks/useQueryState';
 import { Chat, type ChatApi } from '@/components/chat/Chat';
+import { SplitToggle } from '@/components/chat/SplitToggle';
+import { useSplit } from '@/lib/split';
 import type { DiffCommentsCtl } from '@/components/git/DiffComments';
 import { useDiffComments } from '@/lib/git/useDiffComments';
 import { StatsBar } from '@/components/chat/StatsBar';
@@ -33,6 +35,10 @@ const CFG_TABS: CfgTab[] = ['config', 'notebook', 'sessions'];
 
 export default function AgentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const split = useSplit();
+  // Nothing until the saved mode is known: no flash of the plain chat and no history fetched for nothing. With the split view on,
+  // app/agents/layout.tsx shows it instead of this page (it stays mounted when the agent id changes; this page does not).
+  if (!split.loaded || split.active) return null;
   // Keyed so switching agents resets every piece of the chat's local state (draft, tab, viewed session). The side agent list
   // and the grid around it come from app/agents/layout.tsx, which is not mounted again, so the list keeps its scroll.
   return <Workspace key={id} id={id} />;
@@ -112,6 +118,7 @@ function Workspace({ id }: { id: string }) {
               <button type="button" aria-pressed={view === 'changes'} onClick={() => setView('changes')}>{t('git.tab.changes')}{changedCount > 0 && <span className="tabcount">{changedCount}</span>}
                 {diffComments.items.length > 0 && <span className="tabcount dc-tabcount" role="img" aria-label={t('diffc.tab', { count: diffComments.items.length })} title={t('diffc.tab', { count: diffComments.items.length })}><MessageSquare size={10} aria-hidden />{diffComments.items.length}</span>}</button>
             </div>
+            <SplitToggle agentId={id} />
             <PinButton agent={agent} />
             <TerminalButton spec={{ agentId: id }} title={t('dock.agent')} />
             <button type="button" className={`btn sm ${open ? 'primary' : ''}`} onClick={() => (open ? closeCfg() : setOpen(true))} aria-expanded={open} aria-label={t('colony.agentSettings')}><SlidersHorizontal size={14} />{t('agent.settings')}{dirty && <i className="dot run" title={t('agent.unsaved')} />}</button>
