@@ -15,6 +15,8 @@ interface Ctx {
   openTerminal: (spec?: TerminalSpec) => Promise<void>;
   openLogs: (objectId: string, title: string) => void;
   closeTab: (key: string) => void; markEnded: (key: string, code: number | null) => void;
+  /** Gives a terminal's tab a new name, kept in the server. Shown at once; on failure the old name comes back and the error is thrown. */
+  renameTab: (key: string, title: string) => Promise<void>;
 }
 const C = createContext<Ctx | null>(null);
 export const useDock = () => { const c = useContext(C); if (!c) throw new Error('DockProvider missing'); return c; };
@@ -67,6 +69,14 @@ export function DockProvider({ children }: { children: ReactNode }) {
       return rest;
     });
   }, []);
+  const renameTab = useCallback(async (key: string, title: string) => {
+    const tab = tabs.find((y) => y.key === key);
+    if (tab?.kind !== 'term') return;
+    const setTitle = (v: string) => setTabs((x) => x.map((y) => (y.key === key ? { ...y, title: v } : y)));
+    setTitle(title);
+    try { setTitle((await api.patch<{ title: string }>(`/terminals/${tab.id}`, { title })).title); }
+    catch (e) { setTitle(tab.title); throw e; }
+  }, [tabs]);
   const markEnded = useCallback((key: string, code: number | null) => setTabs((x) => x.map((y) => (y.key === key && y.kind === 'term' ? { ...y, ended: code ?? 0 } : y))), []);
   const toggle = useCallback(() => {
     if (open) { setOpenState(false); return; }
@@ -80,6 +90,6 @@ export function DockProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true);
   }, [toggle]);
 
-  const value = useMemo<Ctx>(() => ({ open, height, tabs, active, enabled, error, toggle, setOpen: setOpenState, setHeight: (h) => setHeightState(clamp(h)), setActive, openTerminal, openLogs, closeTab, markEnded }), [open, height, tabs, active, enabled, error, toggle, openTerminal, openLogs, closeTab, markEnded]);
+  const value = useMemo<Ctx>(() => ({ open, height, tabs, active, enabled, error, toggle, setOpen: setOpenState, setHeight: (h) => setHeightState(clamp(h)), setActive, openTerminal, openLogs, closeTab, markEnded, renameTab }), [open, height, tabs, active, enabled, error, toggle, openTerminal, openLogs, closeTab, markEnded, renameTab]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

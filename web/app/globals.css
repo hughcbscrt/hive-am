@@ -1612,6 +1612,7 @@ a.card.stat:focus-visible, .table tbody tr.row-link:focus-visible { outline: 2px
 .dock-tabwrap.on { color: var(--ink); background: var(--bg-deep); box-shadow: inset 0 0 0 1px var(--line); }
 .dock-tab-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-hint); font-weight: 600; white-space: nowrap; min-width: 0; cursor: pointer; border-radius: 8px; }
 .dock-tab-btn .nm { overflow: hidden; text-overflow: ellipsis; }
+.dock-rename { width: 170px; height: 22px; margin: 0 4px 0 6px; padding: 0 6px; border: 1px solid var(--honey); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; font-size: var(--fs-hint); font-weight: 600; outline: none; }
 .dock-logpane { padding: 8px; height: 100%; }
 .res-m0 { margin: 0; } .db-menu-none { margin: 8px; max-width: 240px; } .res-end { justify-content: flex-end; }
 .fw-400 { font-weight: 400; } .row.push-end { justify-content: flex-end; }
