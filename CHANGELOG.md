@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-24
+
 ### Added
 
 - **Split view of the chat.** The new **Split view** button in the chat header shows several agents' chats side by side, so you can follow and answer more than one at once. As many panels as fit the width are shown (up to 4, each at least 420 px; 2 at 1440 px with the side bars open, 3 or 4 with them folded); the rest of the chosen agents wait in a strip above with their state dot and a short state, and clicking one swaps it with the active panel. There is no limit on how many you choose: **Choose agents** adds, removes and reorders them, also by keyboard, and the choice is kept in this browser (`hive-am.split`). The address stays `/agents/<id>` (the active panel), so the side list, the palette, Ctrl/⌘ ., notices and the Board open an agent into the view; each panel has its own text box and draft, and what you type goes to that panel's agent. Outside a text field **[** and **]** move between panels (also when typed with AltGr), **Enter** goes to write and **Esc** back. Agents in visible panels count as seen, so they leave no notice. Not offered below 760 px. Tested in the new `test-web-split.ts` and in `test-web-attention.ts`, `test-web-hotkeys.ts` and `test-web-palette.ts` (no model).
@@ -389,7 +391,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/hughcbscrt/hive-am/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/hughcbscrt/hive-am/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/hughcbscrt/hive-am/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/hughcbscrt/hive-am/compare/v1.13.0...v1.14.0
