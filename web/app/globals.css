@@ -1551,6 +1551,9 @@ a.chip.clone:hover { background: color-mix(in srgb, #6a5acd 22%, var(--surface))
 
 /* Pictures in the chat: the previews in the composer and the ones in a sent message. */
 .composer-box.over { border-color: var(--honey); box-shadow: 0 0 0 3px color-mix(in srgb, var(--honey) 25%, transparent); }
+/* Interrupt and send: shown while the agent works; on a delegated turn it stays visible but refuses (the reason is its tooltip). */
+.composer-box .send-now { white-space: nowrap; }
+.composer-box .send-now[aria-disabled='true'] { opacity: .5; cursor: not-allowed; }
 .cmp-imgs { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .cmp-img { position: relative; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--surface-2); }
 .cmp-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
