@@ -61,7 +61,13 @@ Mientras el agente trabaja, la caja cambia a "Encola un mensaje de seguimiento�
 
 Mientras trabaja aparece el botón **Detener**, que corta el turno en curso.
 
-> **Nota:** **Detener** no vacía la cola: los mensajes que ya estaban en cola se enviarán después.
+> **Nota:** **Detener** no vacía la cola: los mensajes que ya estaban en cola se enviarán después. Para poner un mensaje delante de ellos, usa **Interrumpir y enviar**.
+
+### Interrumpir y enviar
+
+Mientras el agente trabaja y tienes algo escrito (o archivos adjuntos), aparece **Interrumpir y enviar** a la izquierda del botón de enviar (en un panel de la vista dividida, como un icono de rayo). Detiene el turno en curso, como **Detener**, y envía tu mensaje **antes** de todo lo que ya estaba en cola; esos mensajes siguen en su orden detrás de él. Lo que el agente estaba haciendo en ese momento se pierde: la herramienta que corría y la respuesta que llevaba a medias. Dentro del cuadro de texto el atajo es **Ctrl+Shift+Enter** (⌘+Shift+Enter en Mac); **Enter** sigue encolando. Cuando sale bien ves "Interrumpido. Tu mensaje va primero."; si el mensaje no se puede enviar, el texto y los archivos regresan al cuadro.
+
+No está disponible mientras el agente hace una tarea delegada por un orquestador: el botón se ve atenuado y dice que la canceles desde su orquestador, porque detenerla la marcaría como fallida para el orquestador. Sí funciona sobre un turno que responde a Telegram o Slack: como con **Detener**, la persona de ese lado no recibe mensaje de error, y tu mensaje va primero.
 
 ### Borrador por agente
 
@@ -137,7 +143,7 @@ Cuando el agente tiene algo en curso, una franja entre la barra de estadísticas
 
 - **Delegadas**: las tareas que un orquestador repartió y siguen en cola o en curso, y las 3 últimas terminadas. Cada fila dice el worker, la tarea en una línea y su estado con icono y palabra (**En cola**, **Trabajando**, **Terminó**, **Falló** o **Cancelada**; una delegación interrumpida se muestra como fallida). La fila abre el chat de ese worker.
 - **Tarea de *nombre***: en un worker, la tarea delegada que está atendiendo.
-- **Plan**: la lista de pasos del propio agente, solo si escribió una (`TodoWrite` de Claude, `todowrite` de OpenCode). Una lista ya completa dice de cuándo es, para que no parezca vigente.
+- **Plan**: la lista de pasos del propio agente, solo si escribió una (`TodoWrite` de Claude, `todowrite` de OpenCode). Una lista ya completa dice de cuándo es, para que no parezca vigente; un paso que quedó en curso en un turno que ya terminó se muestra en cola, no trabajando.
 
 Plegada es una sola línea, como "Tareas · 2 delegadas en curso · 3/7 hechas". Haz clic en ella (o pulsa Enter) para abrirla o plegarla; abierta muestra hasta 6 filas y se desplaza por dentro. Tu elección se guarda por agente en este navegador; mientras no elijas, está abierta si hay algo en curso. En un panel de la vista dividida empieza plegada. Si no hay nada que mostrar (un agente nuevo, o Kiro y Cursor, que no tienen lista de pasos) la franja no aparece. Tampoco se muestra mientras lees una sesión antigua.
 

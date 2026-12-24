@@ -61,7 +61,13 @@ While the agent works, the box changes to "Queue a follow-up…". If you type, t
 
 While the agent works, the **Stop** button appears. It cuts the turn in progress.
 
-> **Note:** **Stop** does not empty the queue: messages that were already queued are sent afterwards.
+> **Note:** **Stop** does not empty the queue: messages that were already queued are sent afterwards. To put a message ahead of them, use **Interrupt and send**.
+
+### Interrupt and send
+
+While the agent works and you have typed something (or attached files), **Interrupt and send** appears left of the send button (in a split view panel, as a lightning icon). It stops the turn in progress, as **Stop** does, and sends your message **before** everything already queued; those keep their order behind it. What the agent was doing at that moment is lost: the tool it was running and the answer it had half written. Inside the text box the shortcut is **Ctrl+Shift+Enter** (⌘+Shift+Enter on a Mac); **Enter** still queues. When it works you see "Interrupted. Your message goes first."; if the message cannot be sent, the text and files come back to the box.
+
+It is not available while the agent works on a task delegated by an orchestrator: the button is dimmed and says to cancel the task from its orchestrator, because stopping it would mark the task as failed for the orchestrator. It does work on a turn that answers Telegram or Slack: as with **Stop**, the person there gets no failure message, and your message goes first.
 
 ### A draft per agent
 
@@ -137,7 +143,7 @@ When the agent has something in progress, a band between the statistics bar and 
 
 - **Delegated**: the tasks an orchestrator handed out that are still queued or running, and the 3 latest finished ones. Each row says the worker, the task on one line and its state with an icon and a word (**Queued**, **Working**, **Done**, **Failed** or **Cancelled**; an interrupted delegation shows as failed). A row opens that worker's chat.
 - **Task from *name***: in a worker, the delegated task it is serving now.
-- **Plan**: the agent's own to-do list, only when it wrote one (Claude's `TodoWrite`, OpenCode's `todowrite`). A list that is all done says how old it is, so it does not look current.
+- **Plan**: the agent's own to-do list, only when it wrote one (Claude's `TodoWrite`, OpenCode's `todowrite`). A list that is all done says how old it is, so it does not look current; a step left in progress by a turn that already ended shows as queued, not as working.
 
 Folded, it is one line such as "Tasks · 2 delegated in progress · 3/7 done". Click it (or press Enter on it) to open or fold it; open, it shows up to 6 rows and scrolls inside. Your choice is kept per agent in this browser; until you choose, it is open while something is in progress. In a split view panel it starts folded. When there is nothing to show (a new agent, or Kiro and Cursor, which have no to-do list) the band does not appear at all. It is not shown while you read an old session.
 
