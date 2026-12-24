@@ -205,9 +205,12 @@ button.nav { width: 100%; border: 0; background: none; font: inherit; font-weigh
 .cell.ghost:hover .ghost-hex polygon { stroke: var(--honey); }
 .cell.ghost .label { color: var(--muted); font-weight: 600; font-size: var(--fs-small); }
 .cell.ghost:hover .label { color: var(--ink); }
-.cell .pip { position: absolute; top: 12%; right: 16%; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--surface); background: var(--honey); animation: pulse 1.2s infinite; }
-.cell .pip.err { background: var(--err); animation: none; } .cell .pip.unread { background: var(--ok); animation: none; }
-.cell.fill .pip:not(.err):not(.unread) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--honey-ink) 60%, transparent); }
+/* The state dot differs by shape, not only by color: working is a pulsing disc, failed a diamond, finished unread a hollow
+   ring, seems to ask you something the same ring filled with honey. `--halo` is the color around it (the surface below). */
+.cell .pip { --halo: var(--surface); position: absolute; top: 12%; right: 16%; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--halo); background: var(--honey); animation: pulse 1.2s infinite; }
+.cell .pip.err { width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); background: var(--err); animation: none; }
+.cell .pip.unread, .cell .pip.ask { width: 10px; height: 10px; border-color: var(--ok); background: var(--halo); box-shadow: 0 0 0 1.5px var(--halo); animation: none; } .cell .pip.ask { background: var(--honey); }
+.cell.fill .pip:not(.err):not(.unread):not(.ask) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--honey-ink) 60%, transparent); }
 .comb-legend { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-small); color: var(--muted); }
 .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
 .stat { padding: 12px 14px; }
@@ -536,10 +539,16 @@ button.switcher-group .sg-unread i { width: 7px; height: 7px; border-radius: 50%
 button.switcher-group .sg-unread + .sg-count { margin-left: 4px; }
 .sw-item { display: flex; gap: 10px; padding: 9px 8px; border-radius: 10px; align-items: flex-start; } .sw-item:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .sw-item[aria-current='page'] { background: var(--surface); box-shadow: var(--shadow); }
-.sw-av { position: relative; flex: none; } .sw-av .hex { --s: 34px; } .sw-av .pip { position: absolute; top: -1px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--honey); border: 2px solid var(--bg-deep); animation: pulse 1.2s infinite; } .sw-av .pip.err { background: var(--err); animation: none; }
-.sw-item[aria-current='page'] .sw-av .pip { border-color: var(--surface); }
-.sw-av .pip.unread { background: var(--ok); animation: none; }
-.sw-av .pip:not(.err):not(.unread) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--honey-ink) 60%, transparent); }
+/* The pin button sits over the row's top right corner (the row keeps its height); shown on hover or focus, always when pinned. */
+.sw-row { position: relative; } .sw-row .sw-top { padding-right: 22px; }
+.sw-row .sw-pin { position: absolute; top: 5px; right: 4px; width: 24px; height: 24px; min-height: 0; padding: 0; color: var(--muted); opacity: 0; }
+.sw-row:hover .sw-pin, .sw-row:focus-within .sw-pin, .sw-row .sw-pin[aria-pressed='true'] { opacity: 1; } .sw-row .sw-pin[aria-pressed='true'] { color: var(--ink-2); }
+.pin-btn[aria-disabled='true'] { cursor: not-allowed; } .sw-row:hover .sw-pin[aria-disabled='true'], .sw-row:focus-within .sw-pin[aria-disabled='true'], .pin-btn[aria-disabled='true']:not(.sw-pin) { opacity: .5; }
+.sw-av { position: relative; flex: none; } .sw-av .hex { --s: 34px; } .sw-av .pip { --halo: var(--bg-deep); position: absolute; top: -1px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--honey); border: 2px solid var(--halo); animation: pulse 1.2s infinite; }
+.sw-av .pip.err { top: 0; right: -1px; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); background: var(--err); animation: none; }
+.sw-item[aria-current='page'] .sw-av .pip { --halo: var(--surface); }
+.sw-av .pip.unread, .sw-av .pip.ask { top: -0.5px; right: -1.5px; width: 9px; height: 9px; border-color: var(--ok); background: var(--halo); box-shadow: 0 0 0 1.5px var(--halo); animation: none; } .sw-av .pip.ask { background: var(--honey); }
+.sw-av .pip:not(.err):not(.unread):not(.ask) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--honey-ink) 60%, transparent); }
 .sw-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; flex: 1; }
 .sw-top { display: flex; align-items: center; gap: 6px; } .sw-top b { font-family: var(--font-display); font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sw-top em.clone { display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; color: #5b4bc4; background: color-mix(in srgb, #6a5acd 12%, var(--surface)); }
@@ -1692,7 +1701,7 @@ a.card.stat:focus-visible, .table tbody tr.row-link:focus-visible { outline: 2px
 .act-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .act-row { display: flex; align-items: center; gap: 2px; border-radius: 10px; } .act-row:hover { background: var(--surface-2); }
 .act-link { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; }
-.act-row .sw-av .hex { --s: 30px; } .act-row .sw-av .pip { border-color: var(--surface); }
+.act-row .sw-av .hex { --s: 30px; } .act-row .sw-av .pip { --halo: var(--surface); }
 .act-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .act-top { display: flex; align-items: center; gap: 6px; min-width: 0; } .act-top b { font-family: var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-col { display: inline-flex; align-items: center; min-width: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: var(--fs-caption); color: var(--muted); } .act-col .cdot { flex: none; }
@@ -1728,7 +1737,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .cmdk-sec { padding: 8px 10px 4px; font-size: var(--fs-micro); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .cmdk-opt { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 5px 10px; border-radius: 9px; cursor: pointer; }
 .cmdk-opt[aria-selected='true'] { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--honey); }
-.cmdk-opt .sw-av .hex { --s: 28px; } .cmdk-opt .sw-av .pip { border-color: var(--surface); }
+.cmdk-opt .sw-av .hex { --s: 28px; } .cmdk-opt .sw-av .pip { --halo: var(--surface); }
 .cmdk-txt { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; } .cmdk-txt b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .cmdk-txt small { color: var(--muted); font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; }
 .cmdk-ico { flex: none; width: 28px; display: grid; place-items: center; color: var(--muted); }
 .cmdk-meta { flex: none; color: var(--ink-2); font-size: var(--fs-caption); } kbd.cmdk-meta { color: var(--ink-2); }
