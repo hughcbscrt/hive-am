@@ -4,7 +4,8 @@ import { api } from './api';
 import type { Agent, AgentType, Block, Colony, Connection, Dispatch, ObjectView, ProviderInfo, Skill, StreamEvent, Usage } from './types';
 import { turnEnd, type TurnEnd } from './attentionRules';
 
-export interface LiveTurn { turnId: string; prompt: string; source: 'user' | 'dispatch'; from?: string; blocks: Block[]; error?: string; startedAt: number; usage?: Partial<Usage>; cost?: number; model?: string }
+/** `guessed`: `startedAt` is only when this page learnt of the turn (recovered from a server that does not say when it started), so no running time is shown. */
+export interface LiveTurn { turnId: string; prompt: string; source: 'user' | 'dispatch'; from?: string; blocks: Block[]; error?: string; startedAt: number; guessed?: true; usage?: Partial<Usage>; cost?: number; model?: string }
 
 interface State {
   /** True once the API has answered at least once (not merely because a request finished). Before that, show a skeleton, or `error`. */
@@ -21,7 +22,8 @@ interface State {
 type Action =
   | { k: 'data'; p: Partial<State> }
   | { k: 'conn'; v: boolean }
-  | { k: 'turn_start'; agentId: string; turnId: string; prompt: string; source: 'user' | 'dispatch'; from?: string }
+  /** `recovered`: the turn was already running when this page connected; then `startedAt` is the server's, if it sent one. */
+  | { k: 'turn_start'; agentId: string; turnId: string; prompt: string; source: 'user' | 'dispatch'; from?: string; recovered?: boolean; startedAt?: number }
   | { k: 'event'; agentId: string; turnId: string; ev: StreamEvent }
   /** `silent`: not the end of a turn (dismissing an error banner), so it creates no unread notice. */
   | { k: 'status'; agentId: string; status: Agent['status']; queued: number; silent?: boolean };
@@ -45,7 +47,7 @@ function reduce(s: State, a: Action): State {
   switch (a.k) {
     case 'data': { const ks = Object.keys(a.p) as (keyof State)[]; return ks.every((k) => Object.is(s[k], a.p[k])) ? s : { ...s, ...a.p }; }
     case 'conn': return { ...s, connected: a.v };
-    case 'turn_start': return { ...s, live: { ...s.live, [a.agentId]: { turnId: a.turnId, prompt: a.prompt, source: a.source, from: a.from, blocks: [], startedAt: Date.now() } } };
+    case 'turn_start': return { ...s, live: { ...s.live, [a.agentId]: { turnId: a.turnId, prompt: a.prompt, source: a.source, from: a.from, blocks: [], startedAt: a.startedAt ?? Date.now(), ...(a.recovered && a.startedAt === undefined ? { guessed: true as const } : {}) } } };
     case 'event': {
       const cur = s.live[a.agentId]; if (!cur || cur.turnId !== a.turnId) return s;
       const next = { ...cur, blocks: foldEvent(cur.blocks, a.ev) };
@@ -198,9 +200,9 @@ export function HiveProvider({ children }: { children: ReactNode }) {
         void refresh(['agents', 'dispatches']);
         // Recover any turn that was mid-flight when this tab connected.
         api.get<Agent[]>('/agents').then((list) => list.filter((a) => a.live).forEach((a) =>
-          api.get<{ turnId: string; prompt: string; source: 'user' | 'dispatch'; events: StreamEvent[] } | null>(`/agents/${a.id}/live`).then((t) => {
+          api.get<{ turnId: string; prompt: string; source: 'user' | 'dispatch'; events: StreamEvent[]; startedAt?: number } | null>(`/agents/${a.id}/live`).then((t) => {
             if (!t) return;
-            d({ k: 'turn_start', agentId: a.id, turnId: t.turnId, prompt: t.prompt, source: t.source });
+            d({ k: 'turn_start', agentId: a.id, turnId: t.turnId, prompt: t.prompt, source: t.source, recovered: true, startedAt: typeof t.startedAt === 'number' ? t.startedAt : undefined });
             t.events.forEach((ev) => d({ k: 'event', agentId: a.id, turnId: t.turnId, ev }));
           }))).catch(() => undefined);
       };

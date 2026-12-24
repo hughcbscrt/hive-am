@@ -20,7 +20,8 @@ bus.setMaxListeners(0);
 const emit = (m: BusMessage) => bus.emit('msg', m);
 export const notifyAgentsChanged = () => emit({ kind: 'agents_changed' });
 
-interface Live { turnId: string; prompt: string; events: StreamEvent[]; source: 'user' | 'dispatch'; origin?: Origin }
+/** The turn running now. `startedAt` (epoch ms) lets a page opened mid-turn show how long it has been running. */
+interface Live { turnId: string; prompt: string; events: StreamEvent[]; source: 'user' | 'dispatch'; origin?: Origin; startedAt: number }
 // `dispatchId` is the delegation the running turn serves; `cancelled` holds queued delegations taken back before their turn came.
 interface State { chain: Promise<unknown>; controller: AbortController | null; dispatchId: string | null; queued: number; live: Live | null; cancelled: Set<string> }
 const states = new Map<string, State>();
@@ -101,7 +102,7 @@ async function execute(agentId: string, prompt: string, source: 'user' | 'dispat
   try {
     s.controller = controller;
     s.dispatchId = dispatchId ?? null;
-    s.live = { turnId, prompt, events: [], source, origin };
+    s.live = { turnId, prompt, events: [], source, origin, startedAt: Date.now() };
     if (dispatchId) dispatches.setRunning(dispatchId);
     agents.setStatus(agentId, 'running');
     emit({ kind: 'turn_start', agentId, turnId, prompt, source, from, channel: origin && { platform: origin.platform, place: origin.place, user: origin.userName } });
