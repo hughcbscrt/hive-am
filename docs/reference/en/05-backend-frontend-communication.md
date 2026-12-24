@@ -62,7 +62,7 @@ Browser ── direct WebSocket ──▶ ws://<hostname>:4400/ws
 | `POST /api/agents/:id/resume-session` | `{ session_id }` | Makes a previous **direct** session of the agent the current one. 400 if it is not theirs or it is a delegation one. |
 | `GET /api/agents/:id/history?session=<id>` | — | `{ session_id, messages: ChatMessage[] }`. Without `session`, uses the current one. 400 if the session does not belong to the agent. |
 | `GET /api/agents/:id/stats?session=<id>` | — | `SessionStats` (see [document 10](10-chat-and-display.md)). |
-| `GET /api/agents/:id/live` | — | Turn in progress `{ turnId, prompt, events[], source }` or `null`. |
+| `GET /api/agents/:id/live` | — | Turn in progress `{ turnId, prompt, events[], source, startedAt }` or `null`. `startedAt` is when the turn started (epoch ms). |
 | `GET /api/agents/:id/sessions` | — | Rows of `agent_sessions` (with `from_name` on delegations). |
 
 ### Sessions of all agents
@@ -218,7 +218,7 @@ finished: { [agentId]: number }      // counter of finished turns
 | Moment | What happens |
 |---|---|
 | Mount | `refresh()` loads agents, types, skills, colonies and the delegation log; providers are requested separately. `ready` becomes `true` only once the API has answered; if it fails, `error` holds the (translated) message and the store retries with a growing pause (2 s up to 15 s). `retry()` forces it, and the screens show an error banner with a *Retry* button instead of empty lists. |
-| WebSocket open | `refresh(['agents'])`; then, for each agent with `live: true`, `GET /live` is requested and the turn is **rebuilt** with its accumulated events. That way, reloading the page in the middle of a turn does not lose what was already shown. |
+| WebSocket open | `refresh(['agents'])`; then, for each agent with `live: true`, `GET /live` is requested and the turn is **rebuilt** with its accumulated events and its `startedAt`, so its running time is the real one (a server that does not send it leaves the turn marked `guessed`, with no running time on the Board). That way, reloading the page in the middle of a turn does not lose what was already shown. |
 | `agents_changed` | `refresh(['agents','colonies','connections'])` and, debounced (400 ms), a reload of `dispatches`. |
 | `turn_start` | Creates an empty `LiveTurn` for that agent. |
 | `event` | Folds the event into the `LiveTurn` (see [document 10](10-chat-and-display.md)). Ignores events with a `turnId` different from the current one. |

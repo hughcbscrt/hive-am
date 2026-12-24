@@ -227,6 +227,9 @@ View preferences only; if they are deleted, the UI works the same.
 | `hive-am.agents.q` | text | `agents/page.tsx`: search of the agent list |
 | `hive-am.agents.role` | `all` \| role | `agents/page.tsx`: role filter of the agent list |
 | `hive-am.agents.provider` | `all` \| provider | `agents/page.tsx`: provider filter of the agent list |
+| `hive-am.agents.view` | `board` \| `table` | `agents/page.tsx`: the view of the Agents screen (Board by default) |
+| `hive-am.board.folded` | JSON `{ groupKey: boolean }` | `AgentBoard.tsx` (rules in `lib/boardRules.ts`): the Idle colony groups you unfolded on the Board (`false`); a missing key is folded; ids of colonies that no longer exist are dropped on the next change |
+| `hive-am.board.dismissed` | JSON `{ agentId: updated_at }` | `lib/attention.tsx`: agents hidden from the Board and from Ctrl/⌘ . with **Dismiss**, until their `updated_at` changes; entries of deleted or changed agents are pruned once the agents loaded |
 | `hive-am.draft.<agentId>` | text | `Chat.tsx`: the unsent message of each agent (one key per agent) |
 | `hive-am.dock` | JSON `{ open, height, active }` | `lib/dock.tsx`: state of the bottom terminal panel |
 | `hive-am.logsize` | number (10 to 20) | `LogPane.tsx`: text size of the resource logs |

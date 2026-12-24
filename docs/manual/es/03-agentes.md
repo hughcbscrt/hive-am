@@ -1,10 +1,36 @@
 # Agentes
 
-Un agente es un asistente de código con nombre propio: tiene un proveedor (Claude Code, OpenCode, Kiro o Cursor), una carpeta donde trabaja, unas instrucciones y unos permisos. La sección **Agentes** es donde los ves todos en una tabla, los creas y entras a cada uno. Los ajustes de un agente se editan en un panel lateral que se abre desde su pantalla.
+Un agente es un asistente de código con nombre propio: tiene un proveedor (Claude Code, OpenCode, Kiro o Cursor), una carpeta donde trabaja, unas instrucciones y unos permisos. La sección **Agentes** es donde los ves todos, en un tablero o en una tabla, los creas y entras a cada uno. Los ajustes de un agente se editan en un panel lateral que se abre desde su pantalla.
 
 ## La lista de agentes
 
-Abre **Agentes** en el menú de la izquierda. Verás una tabla con todos tus agentes.
+Abre **Agentes** en el menú de la izquierda. Junto a los filtros, **Tablero | Tabla** elige cómo los ves; el navegador recuerda tu elección, y la primera vez ves el **Tablero**. La búsqueda y los filtros funcionan igual en los dos.
+
+## El Tablero
+
+El Tablero responde a "qué me necesita ahora". Su alto depende de los agentes que están haciendo algo, no de cuántos tienes, así que con decenas de agentes sigue cabiendo en una o dos pantallas.
+
+- **El resumen de arriba:** cuántos necesitan tu atención, cuántos trabajan, cuántos están en reposo y el total. Cada cifra te lleva a su sección. Si se corta la conexión en vivo con el servidor, dice **Sin conexión en vivo. El estado puede estar desactualizado.** y las tarjetas conservan lo último que mostraron.
+- **Necesitan tu atención:** una tarjeta por cada agente que falló, que parece preguntarte algo (su última respuesta termina con una pregunta; es una suposición, por eso siempre dice "parece") o que terminó mientras estabas en otra parte, en ese orden y el más reciente primero. Hasta 12 tarjetas; **Mostrar n más** muestra las demás. Si no hay nadie, una sola línea: **Nadie te necesita ahora.**
+- **Trabajando ahora:** una tarjeta por cada agente que está trabajando, primero los orquestadores y luego el que lleva más tiempo. Si no hay ninguno, una línea.
+- **En reposo:** todos los demás, un grupo por colonia, todos plegados. Haz clic en una colonia para desplegarla (el navegador lo recuerda); mientras buscas, los grupos con coincidencias se abren solos.
+
+Cada tarjeta muestra el nombre del agente, su rol, colonia, proveedor y modelo, su estado con un icono (falló, parece preguntarte algo, terminó sin leer o trabajando), la misma línea que muestra la lista lateral del chat, y:
+
+- **Mientras trabaja:** cuánto tiempo lleva (también después de recargar la página) y el uso de contexto cuando el agente lo reporta.
+- **Cola:** cuántos mensajes le esperan.
+- **Carpeta:** `Carpeta: +120 −30 · 4 archivos`, las líneas agregadas y quitadas en su carpeta de trabajo. Varios agentes pueden trabajar en la misma carpeta, así que esto cuenta la **carpeta**, no al agente; si otros la comparten, la tarjeta lo dice ("la comparten 3 agentes más").
+- **Marcar como leído** quita el aviso de ese agente (y solo ese).
+- **Descartar** aparece en un agente que se quedó con error. Oculta la tarjeta hasta que ese agente vuelva a cambiar (un turno nuevo, por ejemplo); el agente conserva su punto rojo en la lista lateral del chat. **Ctrl .** también se lo salta. Solo vale en este navegador.
+- **La estrella** fija o quita de los fijados al agente (ve el [capítulo 1](01-primeros-pasos.md)).
+
+Haz clic en una tarjeta, o llega a ella con **Tab** y pulsa **Enter**, para abrir su chat. En el Tablero no hay botón Detener: detener un turno pierde trabajo, así que hazlo desde el chat, donde ves qué cortas.
+
+**Fijados (n)**, arriba a la derecha del Tablero, lista tus agentes fijados en su orden (sus números **1** a **9** en la paleta de comandos). Las flechas de subir y bajar de cada fila cambian ese orden, también con el teclado.
+
+## La Tabla
+
+Elige **Tabla** para ver todos tus agentes en filas.
 
 ![Tabla de agentes con buscador, filtros de rol y proveedor y el botón Nuevo agente](img/agentes-lista.jpg)
 
@@ -21,17 +47,17 @@ Las columnas son:
 | **Estado** | Su rol (**Worker** u **Orquestador**) y si está inactivo, trabajando o con error |
 | **Actualizado** | Cuándo tuvo actividad por última vez |
 
-### Buscar y filtrar
+## Buscar y filtrar
 
 - **Búsqueda:** escribe en el campo "Busca por nombre, descripción o carpeta".
 - **Filtro por rol:** **Todos**, **Orquestadores** o **Workers**.
 - **Filtro por proveedor:** **Cualquier proveedor**, **Claude**, **OpenCode**, **Kiro** o **Cursor**.
 
-Si nada coincide, aparece "Nada coincide" y un botón para limpiar los filtros.
+Valen para el Tablero y para la Tabla. Si nada coincide, aparece "Nada coincide" y un botón para limpiar los filtros.
 
-### Abrir un agente
+## Abrir un agente
 
-Haz clic en cualquier fila (o en el nombre). Se abre la pantalla del agente, con su chat. Esa pantalla se explica en [Chat](04-chat.md).
+Haz clic en una tarjeta del Tablero o en cualquier fila de la Tabla (o en el nombre). Se abre la pantalla del agente, con su chat. Esa pantalla se explica en [Chat](04-chat.md).
 
 ## Crear un agente
 
