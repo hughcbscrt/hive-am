@@ -107,6 +107,7 @@ Hooks de utilidad en `web/lib/hooks/`:
 | `usePersistentState(key, initial)` | Estado guardado como JSON en `localStorage` (seguro si el almacenamiento está bloqueado; el primer render usa el valor por defecto) |
 | `useQueryState(key, initial)` | Estado en la URL (`?tab=`) con `history.replaceState`: sin recarga y sin entradas de historial |
 | `useUnsavedGuard(dirty)` | Avisa antes de cerrar o recargar la pestaña con cambios sin guardar. Dentro de la app, los paneles preguntan con un `ConfirmDialog` antes de descartarlos (sin `window.confirm` nativo) |
+| `useSessionStats(agent, session, off)` / `useContextUsage(agent, session, off)` | Las estadísticas de la sesión (`GET /agents/:id/stats`) compartidas por todos los componentes que las muestran: una petición por agente, sesión y turno terminado, desde una caché a nivel de módulo. `useContextUsage` suma encima el porcentaje de contexto del turno en vivo ([documento 10](10-chat-y-visualizacion.md#105-barra-y-panel-de-estadísticas-statsbartsx)) |
 | `useResizableWidth({ key, min, default, max, side })` | El ancho al que se arrastra un cajón o panel, recordado en `localStorage` (lo usan `Drawer` y el panel de ajustes del agente) |
 
 `lib/api.ts` lanza `ApiError` (con `status`), acepta `{ signal, timeoutMs }` en cada llamada y ofrece `isAbort(e)`. `lib/format.ts` tiene `fmtTime`, `fmtDate` y `fmtDateTime`, que usan el idioma de la app y no el del navegador.

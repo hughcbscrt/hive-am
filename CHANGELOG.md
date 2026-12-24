@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks strip in the chat.** A band between the statistics bar and the conversation says what the agent is doing, in terms every provider has: the tasks an orchestrator delegated that are queued or running plus the 3 latest finished (worker, task on one line and state with icon and word; each row opens the worker's chat), the delegated task a worker is serving ("Task from *name*"), and the agent's own to-do list only when it wrote one (Claude's `TodoWrite`, OpenCode's `todowrite`; a finished list says how old it is). Folded it is one line ("Tasks · 2 delegated in progress · 3/7 done"); open it shows up to 6 rows and scrolls inside. Open or folded is kept per agent (`hive-am.tasks.<id>`), open by default while something is in progress; in a split view panel it starts folded. With nothing to show (a new agent, Kiro or Cursor) the band does not exist. Tested in the new `test-web-chat.ts` (no model).
+- **Context meter in the composer.** Left of the key hint, a bar and a text say how much of the context window is used ("62% of context"); from 70% it adds "near the limit" and from 90% "almost full" in bold with an alert icon, so the state does not depend on color. For Claude with **autocompact** set to a token count, a mark shows where it compacts. It is a `role="meter"`, crossing 90% is announced once per turn, and it is not drawn without data or while reading an old session. Tested in `test-web-chat.ts` (no model).
+
+### Changed
+
+- **One stats request per finished turn.** The statistics bar and the context meter share the session stats through one cache (`useSessionStats`), so the agent page asks `GET /api/agents/:id/stats` once per agent and finished turn instead of once per component.
+
 ## [1.17.0] - 2026-12-24
 
 ### Added
