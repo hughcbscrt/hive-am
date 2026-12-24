@@ -131,6 +131,16 @@ When an orchestrator hands out work, you will see **Delegate** rows with the sub
 
 In the worker's chat, the delegated task appears as "Delegated task from *name*" while it runs, but it runs in its own session and does not clutter its direct conversation. More in [Orchestration and relations](05-orchestration-and-relations.md).
 
+## Tasks
+
+When the agent has something in progress, a band between the statistics bar and the conversation lists it, with what exists for every provider:
+
+- **Delegated**: the tasks an orchestrator handed out that are still queued or running, and the 3 latest finished ones. Each row says the worker, the task on one line and its state with an icon and a word (**Queued**, **Working**, **Done**, **Failed** or **Cancelled**; an interrupted delegation shows as failed). A row opens that worker's chat.
+- **Task from *name***: in a worker, the delegated task it is serving now.
+- **Plan**: the agent's own to-do list, only when it wrote one (Claude's `TodoWrite`, OpenCode's `todowrite`). A list that is all done says how old it is, so it does not look current.
+
+Folded, it is one line such as "Tasks · 2 delegated in progress · 3/7 done". Click it (or press Enter on it) to open or fold it; open, it shows up to 6 rows and scrolls inside. Your choice is kept per agent in this browser; until you choose, it is open while something is in progress. In a split view panel it starts folded. When there is nothing to show (a new agent, or Kiro and Cursor, which have no to-do list) the band does not appear at all. It is not shown while you read an old session.
+
 ## Each answer: the footer
 
 Under each answer you see a discreet line with the model, input and output tokens, the cost (with `≈` if it is an estimate), the number of tools and the duration. Hover over the tokens or the cost for more detail.
@@ -150,6 +160,12 @@ Under the header, a strip summarizes the session you are viewing:
 | **working** | Accumulated working time (not counting pauses) |
 
 Click the bar (or the arrow at its right end) to expand the detail: the **Token mix**, the **Models** used, the **Tools used** and the **Tokens per turn** of the latest turns.
+
+## The context meter
+
+Under the text box, left of the key hint, a small bar says how much of the context window the conversation uses: "62% of context". From 70% the text adds **near the limit**, and from 90% it adds **almost full** in bold with an alert icon, so the state is clear without telling the colors apart. Hover it to see the tokens used out of the window. For a Claude agent whose **autocompact** setting is a token count, a thin mark shows where Claude will compact the conversation. With a screen reader, crossing 90% is said once per turn.
+
+The meter only appears when the provider reports the context (or its window is known), and not while you read an old session. It reads the same numbers as the statistics bar, with no extra request.
 
 ## Moving around the conversation
 

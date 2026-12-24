@@ -8,12 +8,17 @@ import { useFinished, useHiveActions, useHiveData, useLive, type LiveTurn } from
 import { usePersistentState } from '@/lib/hooks/usePersistentState';
 import { setChatView, useChatView } from '@/lib/chat/chatPrefs';
 import { splitRuns } from '@/lib/chat/pills';
+import { planOf, type Plan } from '@/lib/chat/plan';
+import { meterLevel, type MeterLevel } from '@/lib/chat/contextMeter';
+import { useContextUsage } from '@/lib/hooks/useContextUsage';
 import { ago } from '@/lib/meta';
 import type { Agent, Block, ChatMessage } from '@/lib/types';
 import { Banner, EmptyState, Hex, useToast } from '@/components/ui';
 import { ChangedFiles, ToolCall, ToolsOpen } from './ToolCall';
 import { StepPanels, StepPills, SummaryPill, type PillState } from './Pills';
 import { UserBubble } from './UserBubble';
+import { TasksStrip } from './TasksStrip';
+import { ContextMeter } from './ContextMeter';
 import { fmtCost, fmtDur, fmtTokens, totalTokens } from '@/lib/format';
 import { translateServerError, useI18n } from '@/lib/i18n/index';
 
@@ -189,8 +194,10 @@ interface Pic { id: string; name: string; data: string; type: string; size: numb
 const MAX_FILES = 5, MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Owns the draft text, so each keystroke re-renders only this small box. */
-const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools, dense, inputRef, onLeave }: {
+const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools, dense, inputRef, onLeave, ctxPct, ctxUsed, ctxWindow, autocompact }: {
   agentId: string; name: string; running: boolean; queued: number; readOnly: boolean;
+  /** The context meter's numbers (primitives, so the stream does not re-render this box); `ctxPct` null draws no meter. */
+  ctxPct: number | null; ctxUsed: number; ctxWindow: number | null; autocompact?: string;
   onSend: (prompt: string, files?: { name: string; data: string; type: string }[]) => Promise<boolean>; onStop: () => void; toolsOpen: boolean | null; onToggleTools: () => void;
   /** A panel of the split view: the short hint, and Escape leaves the field for the thread (`onLeave`). */
   dense?: boolean; inputRef: MutableRefObject<HTMLTextAreaElement | null>; onLeave?: () => void;
@@ -250,7 +257,7 @@ const Composer = memo(function Composer({ agentId, name, running, queued, readOn
           <button className="btn primary icon" onClick={() => void send()} disabled={!text.trim() && !images.length} aria-label={t('chat.send')}><ArrowUp size={18} /></button>
         </div>
       )}
-      <div className="composer-meta"><span>{dense ? t('chat.keysShort') : t('chat.keys')}</span>
+      <div className="composer-meta">{ctxPct !== null && !readOnly && <ContextMeter pct={ctxPct} used={ctxUsed} window={ctxWindow} autocompact={autocompact} />}<span>{dense ? t('chat.keysShort') : t('chat.keys')}</span>
         <div className="seg sm" role="group" aria-label={t('chat.view')}>
           <button type="button" aria-pressed={view === 'normal'} onClick={() => setChatView('normal')}>{t('chat.view.normal')}</button>
           <button type="button" aria-pressed={view === 'compact'} onClick={() => setChatView('compact')}>{t('chat.view.compact')}</button>
@@ -304,6 +311,8 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
   const running = agent.status === 'running' || (!!turn && !turn.error);
   const readOnly = sessionOverride !== undefined && sessionOverride !== agent.session_id;
   const compact = useChatView() === 'compact';
+  // Shares its one `GET /stats` per finished turn with the page's stats bar; nothing is asked while reading an old session.
+  const ctx = useContextUsage(agent, undefined, readOnly);
 
   const load = useCallback(() => {
     const sid = readOnly ? sessionOverride : agent.session_id;
@@ -367,12 +376,41 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
   const stop = useCallback(() => { void api.post(`/agents/${agent.id}/stop`).catch(() => undefined); }, [agent.id]);
   const toggleTools = useCallback(() => setToolsOpen((o) => (o ? false : true)), []);
 
+  // The tasks strip gets stable values: the live turn's fields, and the plan kept as long as its content is the same (the
+  // blocks change on every token, the to-do list rarely).
+  const liveTask = useMemo(() => (turn ? { source: turn.source, from: turn.from, prompt: turn.prompt, error: turn.error } : null), [turn?.source, turn?.from, turn?.prompt, turn?.error]); // eslint-disable-line react-hooks/exhaustive-deps
+  const planRef = useRef<{ json: string; plan: Plan | null }>({ json: 'null', plan: null });
+  const plan = useMemo(() => {
+    const p = readOnly ? null : planOf(turn?.blocks, msgs);
+    const json = JSON.stringify(p);
+    if (json !== planRef.current.json) planRef.current = { json, plan: p };
+    return planRef.current.plan;
+  }, [turn?.blocks, msgs, readOnly]);
+
+  // Crossing 90% of the context is said once through the status line below, at most once per turn (not when a chat opens
+  // already over it).
+  const ctxLevel: MeterLevel | null = ctx ? meterLevel(ctx.pct) : null;
+  const [ctxAlert, setCtxAlert] = useState('');
+  const lastLevel = useRef<{ id: string; level: MeterLevel | null }>({ id: agent.id, level: null });
+  const alerted = useRef<string | null>(null);
+  const turnKey = turn?.turnId ?? `idle:${fin}`;
+  useEffect(() => { setCtxAlert(''); }, [turnKey, agent.id]);
+  useEffect(() => {
+    const prev = lastLevel.current.id === agent.id ? lastLevel.current.level : null;
+    lastLevel.current = { id: agent.id, level: ctxLevel };
+    if (ctxLevel === 'full' && prev && prev !== 'full' && alerted.current !== `${agent.id}:${turnKey}`) {
+      alerted.current = `${agent.id}:${turnKey}`;
+      setCtxAlert(t('ctx.announce', { name: agent.name }));
+    }
+  }, [ctxLevel, agent.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The running turn already shows its own prompt; the rest of the outbox waits its turn and is shown as queued.
   const waiting = outbox.filter((p, i) => !(turn && i === outbox.findIndex((x) => x.trim() === turn.prompt.trim())));
   const isEmpty = loaded && !msgs.length && !turn && !outbox.length;
 
   return (
     <>
+      {!readOnly && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} />}
       <ToolsOpen.Provider value={toolsOpen}>
       <div className="thread-wrap">
       {/* A log, announced politely only between turns: while a reply streams it is aria-live off (a token-by-token read-out is unusable); the status line below says when it starts and ends. */}
@@ -426,9 +464,10 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
       {away && <button type="button" className="btn sm chat-jump" onClick={toBottom}><ArrowDown size={14} aria-hidden />{t('fa.chat.jump')}</button>}
       </div>
       </ToolsOpen.Provider>
-      {announce && <span className="chat-sr" role="status">{turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : ''}</span>}
+      {announce && <span className="chat-sr" role="status">{ctxAlert || (turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : '')}</span>}
       <Composer agentId={agent.id} name={agent.name} running={running} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools}
-        dense={dense} inputRef={inputRef} onLeave={dense ? leave : undefined} />
+        dense={dense} inputRef={inputRef} onLeave={dense ? leave : undefined}
+        ctxPct={ctx?.pct ?? null} ctxUsed={ctx?.used ?? 0} ctxWindow={ctx?.window ?? null} autocompact={agent.autocompact} />
     </>
   );
 }

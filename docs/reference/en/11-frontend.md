@@ -107,6 +107,7 @@ Utility hooks in `web/lib/hooks/`:
 | `usePersistentState(key, initial)` | State saved as JSON in `localStorage` (safe when storage is blocked; the first render uses the default) |
 | `useQueryState(key, initial)` | State in the URL (`?tab=`) with `history.replaceState`: no reload and no history entries |
 | `useUnsavedGuard(dirty)` | Warns before closing or reloading the tab with unsaved changes. Inside the app, drawers and panels ask with a `ConfirmDialog` before discarding them (no native `window.confirm`) |
+| `useSessionStats(agent, session, off)` / `useContextUsage(agent, session, off)` | The session stats (`GET /agents/:id/stats`) shared by every component that shows them: one request per agent, session and finished turn, from a module-level cache. `useContextUsage` adds the live turn's context percentage on top ([document 10](10-chat-and-display.md#105-statistics-bar-and-panel-statsbartsx)) |
 | `useResizableWidth({ key, min, default, max, side })` | The width a drawer or panel is dragged to, remembered in `localStorage` (used by `Drawer` and the agent's settings panel) |
 
 `lib/api.ts` throws `ApiError` (with `status`), accepts `{ signal, timeoutMs }` in each call and offers `isAbort(e)`. `lib/format.ts` has `fmtTime`, `fmtDate` and `fmtDateTime`, which use the app's language instead of the browser's.

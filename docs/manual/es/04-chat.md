@@ -131,6 +131,16 @@ Cuando un orquestador reparte trabajo, verás filas **Delegar** con el subagente
 
 En el chat del worker, la tarea delegada aparece como "Tarea delegada por *nombre*" mientras corre, pero corre en su propia sesión y no ensucia su conversación directa. Más en [Orquestación y relaciones](05-orquestacion-y-relaciones.md).
 
+## Tareas
+
+Cuando el agente tiene algo en curso, una franja entre la barra de estadísticas y la conversación lo muestra, con lo que existe en todos los proveedores:
+
+- **Delegadas**: las tareas que un orquestador repartió y siguen en cola o en curso, y las 3 últimas terminadas. Cada fila dice el worker, la tarea en una línea y su estado con icono y palabra (**En cola**, **Trabajando**, **Terminó**, **Falló** o **Cancelada**; una delegación interrumpida se muestra como fallida). La fila abre el chat de ese worker.
+- **Tarea de *nombre***: en un worker, la tarea delegada que está atendiendo.
+- **Plan**: la lista de pasos del propio agente, solo si escribió una (`TodoWrite` de Claude, `todowrite` de OpenCode). Una lista ya completa dice de cuándo es, para que no parezca vigente.
+
+Plegada es una sola línea, como "Tareas · 2 delegadas en curso · 3/7 hechas". Haz clic en ella (o pulsa Enter) para abrirla o plegarla; abierta muestra hasta 6 filas y se desplaza por dentro. Tu elección se guarda por agente en este navegador; mientras no elijas, está abierta si hay algo en curso. En un panel de la vista dividida empieza plegada. Si no hay nada que mostrar (un agente nuevo, o Kiro y Cursor, que no tienen lista de pasos) la franja no aparece. Tampoco se muestra mientras lees una sesión antigua.
+
 ## Cada respuesta: el pie
 
 Bajo cada respuesta ves una línea discreta con el modelo, los tokens de entrada y salida, el costo (con `≈` si es una estimación), el número de herramientas y la duración. Pasa el cursor por encima de los tokens o del costo para ver más detalle.
@@ -150,6 +160,12 @@ Bajo la cabecera, una franja resume la sesión que estás viendo:
 | **trabajando** | Tiempo de trabajo acumulado (sin contar pausas) |
 
 Haz clic en la barra (o en la flecha de su extremo derecho) para desplegar el detalle: la **Mezcla de tokens**, los **Modelos** usados, las **Herramientas usadas** y los **Tokens por turno** de los últimos turnos.
+
+## El medidor de contexto
+
+Bajo la caja de texto, a la izquierda de la ayuda de teclas, una barra pequeña dice cuánto de la ventana de contexto ocupa la conversación: "62 % del contexto". Desde 70 % el texto añade **se acerca al límite**, y desde 90 % añade **casi lleno** en negritas con un icono de alerta, así que el estado se entiende sin distinguir los colores. Pasa el cursor por encima para ver los tokens usados de la ventana. En un agente de Claude cuyo ajuste **autocompact** es una cantidad de tokens, una marca delgada indica dónde Claude compactará la conversación. Con lector de pantalla, el cruce de 90 % se anuncia una vez por turno.
+
+El medidor solo aparece cuando el proveedor informa el contexto (o se conoce su ventana), y no mientras lees una sesión antigua. Usa los mismos números que la barra de estadísticas, sin otra petición.
 
 ## Moverte por la conversación
 
