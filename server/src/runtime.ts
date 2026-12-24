@@ -20,8 +20,8 @@ bus.setMaxListeners(0);
 const emit = (m: BusMessage) => bus.emit('msg', m);
 export const notifyAgentsChanged = () => emit({ kind: 'agents_changed' });
 
-/** The turn running now. `startedAt` (epoch ms) lets a page opened mid-turn show how long it has been running. */
-interface Live { turnId: string; prompt: string; events: StreamEvent[]; source: 'user' | 'dispatch'; origin?: Origin; startedAt: number }
+/** The turn running now. `startedAt` (epoch ms) lets a page opened mid-turn show how long it has been running, `from` which orchestrator it serves. */
+interface Live { turnId: string; prompt: string; events: StreamEvent[]; source: 'user' | 'dispatch'; from?: string; origin?: Origin; startedAt: number }
 /** A turn waiting in an agent's queue, and how to settle the promise its sender holds. */
 interface Job { prompt: string; source: 'user' | 'dispatch'; from?: string; dispatchId?: string; origin?: Origin; resolve: (r: TurnResult) => void; reject: (e: unknown) => void }
 // `dispatchId` is the delegation the running turn serves; `pending` is the queue in order, and `pumping` says a loop is (or is about to be) running it.
@@ -138,7 +138,7 @@ async function execute(agentId: string, prompt: string, source: 'user' | 'dispat
   try {
     s.controller = controller;
     s.dispatchId = dispatchId ?? null;
-    s.live = { turnId, prompt, events: [], source, origin, startedAt: Date.now() };
+    s.live = { turnId, prompt, events: [], source, from, origin, startedAt: Date.now() };
     if (dispatchId) dispatches.setRunning(dispatchId);
     agents.setStatus(agentId, 'running');
     emit({ kind: 'turn_start', agentId, turnId, prompt, source, from, channel: origin && { platform: origin.platform, place: origin.place, user: origin.userName } });

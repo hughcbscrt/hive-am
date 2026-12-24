@@ -200,9 +200,9 @@ export function HiveProvider({ children }: { children: ReactNode }) {
         void refresh(['agents', 'dispatches']);
         // Recover any turn that was mid-flight when this tab connected.
         api.get<Agent[]>('/agents').then((list) => list.filter((a) => a.live).forEach((a) =>
-          api.get<{ turnId: string; prompt: string; source: 'user' | 'dispatch'; events: StreamEvent[]; startedAt?: number } | null>(`/agents/${a.id}/live`).then((t) => {
+          api.get<{ turnId: string; prompt: string; source: 'user' | 'dispatch'; from?: string; events: StreamEvent[]; startedAt?: number } | null>(`/agents/${a.id}/live`).then((t) => {
             if (!t) return;
-            d({ k: 'turn_start', agentId: a.id, turnId: t.turnId, prompt: t.prompt, source: t.source, recovered: true, startedAt: typeof t.startedAt === 'number' ? t.startedAt : undefined });
+            d({ k: 'turn_start', agentId: a.id, turnId: t.turnId, prompt: t.prompt, source: t.source, from: t.from, recovered: true, startedAt: typeof t.startedAt === 'number' ? t.startedAt : undefined });
             t.events.forEach((ev) => d({ k: 'event', agentId: a.id, turnId: t.turnId, ev }));
           }))).catch(() => undefined);
       };
