@@ -177,12 +177,22 @@ export function needing(agents: Pick<Agent, 'id' | 'status' | 'updated_at'>[], u
 
 /**
  * Where `Ctrl/⌘ .` goes: the entry after the agent you are on (wrapping around), the first one when you are on none of
- * them, and null when there is nobody else. No hidden state: pressing it again moves on from where you landed.
+ * them, and null when there is nobody else. `before` is the list as it was at the previous jump (the caller keeps it in
+ * memory): opening an agent clears its notice and takes it out of `list`, so when you are on such an agent the walk goes on
+ * from its old place, to the next agent of `before` that still needs you, instead of starting over from the first.
  */
-export function nextNeeding(list: { id: string }[], currentId: string | null): string | null {
+export function nextNeeding(list: { id: string }[], currentId: string | null, before: string[] = []): string | null {
   const at = currentId ? list.findIndex((n) => n.id === currentId) : -1;
-  if (at < 0) return list[0]?.id ?? null;
-  return list.length > 1 ? list[(at + 1) % list.length].id : null;
+  if (at >= 0) return list.length > 1 ? list[(at + 1) % list.length].id : null;
+  const was = currentId ? before.indexOf(currentId) : -1;
+  if (was >= 0) {
+    const still = new Set(list.map((n) => n.id));
+    for (let i = 1; i < before.length; i++) {
+      const id = before[(was + i) % before.length];
+      if (still.has(id)) return id;
+    }
+  }
+  return list[0]?.id ?? null;
 }
 
 /** Delegations an agent started that have not finished, the oldest first. */
