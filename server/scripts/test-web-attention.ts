@@ -2,7 +2,8 @@
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-attention.ts
 import './_guard.js';
 import {
-  MAX_AGE_MS, SNIPPET_MAX, addNotice, badgeOf, dotState, markAll, markRead, orderedNotices, pruneUnread, shouldPrune, shouldRecord, snippetOf, statusLine, tabTitle, turnEnd,
+  MAX_AGE_MS, SNIPPET_MAX, addNotice, askedQuestion, attentionKind, attentionRank, badgeOf, dotState, markAll, markRead, needing, nextNeeding, orderedNotices, parseUnread,
+  pruneUnread, reasonOf, shouldPrune, shouldRecord, snippetOf, statusLine, tabTitle, turnEnd,
   type StatusInput, type TurnLike, type Unread,
 } from '../../web/lib/attentionRules.ts';
 import { setCurrentLocale, translate } from '../../web/lib/i18n/core.ts';
@@ -87,6 +88,67 @@ eq('dot: error status beats unread', dotState('error', done), 'err');
 eq('dot: error notice on an idle agent', dotState('idle', failed), 'err');
 eq('dot: done and idle is unread', dotState('idle', done), 'unread');
 eq('dot: nothing', dotState('idle'), null);
+
+eq('dot: done with ask on an idle agent asks', dotState('idle', { ...done, ask: true }), 'ask');
+eq('dot: running beats ask', dotState('running', { ...done, ask: true }), 'running');
+eq('dot: error status beats ask', dotState('error', { ...done, ask: true }), 'err');
+eq('dot: ask beats plain unread (same agent, newer notice)', [dotState('idle', { ...done, ask: true }), dotState('idle', done)], ['ask', 'unread']);
+
+// askedQuestion: a heuristic, worded "seems to ask you something"
+const txt = (text: string) => [{ type: 'text' as const, text }];
+const tool = (name: string) => ({ type: 'tool' as const, id: 't', name, input: {} });
+for (const q of ['¿Lo despliego?', 'Listo. ¿Procedo?', 'Do you want me to continue?', 'Shall I merge it?)', '**¿Lo subo?**', '¿Seguimos? 🙂', 'Hecho.\n\n¿Lo publico? ', '¿Sigo？', '"Ready?"'])
+  eq(`asks: ${JSON.stringify(q)}`, askedQuestion(txt(q)), true);
+for (const q of ['Listo.', 'Dime si quieres que continúe.', '¿Por qué falló? Porque faltaba la clave.', '¿Lo subo?\n\nYa quedó subido.', ''])
+  eq(`does not ask: ${JSON.stringify(q)}`, askedQuestion(txt(q)), false);
+eq('asks: a last AskUserQuestion call', askedQuestion([...txt('Necesito saber algo.'), tool('AskUserQuestion')]), true);
+eq('asks: an MCP AskUserQuestion', askedQuestion([tool('mcp__x__AskUserQuestion')]), true);
+eq('asks: AskUserQuestion not last, then a plain text', askedQuestion([tool('AskUserQuestion'), ...txt('Done.')]), false);
+eq('asks: the last text counts even after a tool', askedQuestion([...txt('¿Lo corro?'), tool('Read')]), true);
+eq('asks: no text at all', askedQuestion([tool('Read')]), false);
+
+// turnEnd and addNotice carry ask only when true, only for a done end
+eq('turnEnd: a question marks ask', turnEnd('a', turn({ blocks: txt('¿Procedo?') }), 'idle', false, NOW), { agentId: 'a', kind: 'done', source: 'user', at: NOW, snippet: '¿Procedo?', ask: true });
+eq('turnEnd: a failed end never asks', 'ask' in (turnEnd('a', turn({ blocks: txt('¿Procedo?'), error: 'boom' }), 'error', false, NOW) ?? {}), false);
+eq('turnEnd: no question, no ask key', 'ask' in (turnEnd('a', turn(), 'idle', false, NOW) ?? {}), false);
+eq('addNotice: ask stored when true', addNotice({}, { ...end('done', 'user'), ask: true }), { a: { kind: 'done', at: NOW, snippet: '', ask: true } });
+eq('addNotice: without ask keeps the old shape exactly', JSON.stringify(addNotice({}, end('done', 'user'))), JSON.stringify({ a: { kind: 'done', at: NOW, snippet: '' } }));
+eq('addNotice: an error end with ask does not keep it', addNotice({}, { ...end('error', 'user'), ask: true }), { a: { kind: 'error', at: NOW, snippet: '' } });
+
+// parseUnread: what is stored, validated
+eq('parse: an old notice without ask is valid', parseUnread({ a: { kind: 'done', at: 1, snippet: 'x' } }), { a: { kind: 'done', at: 1, snippet: 'x' } });
+eq('parse: ask true stays', parseUnread({ a: { kind: 'done', at: 1, snippet: '', ask: true } }), { a: { kind: 'done', at: 1, snippet: '', ask: true } });
+eq('parse: ask not exactly true is dropped', parseUnread({ a: { kind: 'done', at: 1, snippet: '', ask: 'yes' }, b: { kind: 'done', at: 1, snippet: '', ask: 1 }, c: { kind: 'done', at: 1, snippet: '', ask: false } }),
+  { a: { kind: 'done', at: 1, snippet: '' }, b: { kind: 'done', at: 1, snippet: '' }, c: { kind: 'done', at: 1, snippet: '' } });
+eq('parse: ask on an error is dropped', parseUnread({ a: { kind: 'error', at: 1, snippet: '', ask: true } }), { a: { kind: 'error', at: 1, snippet: '' } });
+eq('parse: malformed entries are dropped, a missing snippet is empty', parseUnread({ a: null, b: { kind: 'other', at: 1 }, c: { kind: 'done' }, d: 'x', e: { kind: 'error', at: 2 } }), { e: { kind: 'error', at: 2, snippet: '' } });
+eq('parse: not an object is empty', [parseUnread(null), parseUnread([1]), parseUnread('x'), parseUnread(3)], [{}, {}, {}, {}]);
+
+// needing and nextNeeding: what Ctrl/⌘ . walks
+eq('attention kinds and their order', [attentionKind('idle', failed), attentionKind('idle', { ...done, ask: true }), attentionKind('idle', done), attentionKind('error'), attentionKind('running', failed), attentionKind('idle')], ['failed', 'asks', 'done', 'failed', null, null]);
+eq('attention rank: failed, asks, done', [attentionRank('failed'), attentionRank('asks'), attentionRank('done')], [0, 1, 2]);
+eq('reasons: the shared words', [reasonOf('failed'), reasonOf('asks'), reasonOf('done')], ['attn.state.failed', 'attn.state.asks', 'attn.state.doneUnread']);
+const ag = (id: string, status: 'idle' | 'running' | 'error' = 'idle', updated_at = 0) => ({ id, status, updated_at });
+const crowd = [ag('d1'), ag('d2'), ag('q1'), ag('f1'), ag('e1', 'error', 50), ag('run', 'running'), ag('calm'), ag('f2')];
+const notes: Unread = {
+  d1: { kind: 'done', at: 10, snippet: '' }, d2: { kind: 'done', at: 30, snippet: '' }, q1: { kind: 'done', at: 5, snippet: '', ask: true },
+  f1: { kind: 'error', at: 20, snippet: '' }, run: { kind: 'error', at: 99, snippet: '' }, f2: { kind: 'error', at: 70, snippet: '' },
+};
+const list = needing(crowd, notes);
+eq('needing: failed, asks, done; most recent first in each; error status with no notice uses updated_at', list.map((n) => n.id), ['f2', 'e1', 'f1', 'q1', 'd2', 'd1']);
+eq('needing: kinds', list.map((n) => n.kind), ['failed', 'failed', 'failed', 'asks', 'done', 'done']);
+eq('needing: a running agent never needs you, nor one with nothing', list.some((n) => n.id === 'run' || n.id === 'calm'), false);
+eq('needing: dismissed at its current updated_at is left out', needing(crowd, notes, { e1: 50 }).map((n) => n.id).includes('e1'), false);
+eq('needing: back once updated_at changed', needing(crowd.map((a) => (a.id === 'e1' ? { ...a, updated_at: 51 } : a)), notes, { e1: 50 }).map((n) => n.id).includes('e1'), true);
+eq('needing: nobody', needing([ag('a'), ag('b', 'running')], {}), []);
+const L = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+eq('next: after the current one', nextNeeding(L, 'a'), 'b');
+eq('next: wraps around', nextNeeding(L, 'c'), 'a');
+eq('next: the first when the current is not listed', [nextNeeding(L, 'zz'), nextNeeding(L, null)], ['a', 'a']);
+eq('next: null for an empty list', nextNeeding([], 'a'), null);
+eq('next: null when the only one is the current', nextNeeding([{ id: 'a' }], 'a'), null);
+eq('next: the only one when you are elsewhere', nextNeeding([{ id: 'a' }], 'b'), 'a');
+eq('next: two errors alternate', [nextNeeding(L.slice(0, 2), 'a'), nextNeeding(L.slice(0, 2), 'b')], ['b', 'a']);
 
 // statusLine, with the real catalogues
 const names: Record<string, string> = { w1: 'Reviewer', w2: 'Tester', w3: 'Docs' };
