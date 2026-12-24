@@ -1547,6 +1547,8 @@ a.chip.clone:hover { background: color-mix(in srgb, #6a5acd 22%, var(--surface))
 .wsh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; color: var(--muted); font-size: var(--fs-ui); }
 .wsh-actions { display: flex; align-items: center; gap: 8px; flex: none; } .wsh-wide { display: flex; align-items: center; gap: 6px; } .wsh-narrow { display: none; }
 @container wsh (max-width: 760px) { .wsh-wide { display: none; } .wsh-narrow { display: block; } }
+/* With the Split view button the always visible controls may not fit a narrow header: they wrap under each other instead of pushing the bar wider; the name keeps some room. */
+@container wsh (max-width: 760px) { .wsh-actions { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; } .wsh-id { min-width: 140px; } }
 
 /* ---------- utilities (instead of repeating inline styles) ---------- */
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -1854,3 +1856,49 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .bd-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-row em { font-style: normal; font-size: var(--fs-micro); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .bd-row-meta { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; } .bd-row-meta span { min-width: 64px; text-align: right; }
+
+/* ---------- split view of the chat (components/chat/SplitView.tsx) ---------- */
+/* The area is the chat's column of .ws; panels share one row, equal width, never under 420 px (lib/splitRules.ts), no horizontal scroll. */
+.sp { display: flex; flex-direction: column; min-width: 0; height: var(--app-h, 100vh); overflow: hidden; background: var(--bg); }
+.sp > .banner { margin: 8px 12px 0; }
+.sp-strip { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.sp-strip > .btn { flex: none; }
+.sp-tabs { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 68px; overflow-y: auto; }
+.sp-tab { display: inline-flex; align-items: center; gap: 7px; height: 30px; max-width: 240px; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-ui); font-weight: 600; cursor: pointer; }
+.sp-tab:hover { background: var(--surface-2); }
+.sp-tab.on { border-color: var(--line-strong); }
+.sp-tab[aria-current='true'] { background: var(--honey-soft); border-color: var(--honey); box-shadow: inset 0 0 0 1px var(--honey); }
+.sp-tab.off { border-style: dashed; color: var(--ink-2); font-weight: 500; }
+.sp-tab.off .hex { opacity: .55; }
+.sp-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-av { display: inline-flex; } .sp-av .hex { --s: 20px; } .sp-av .pip { --halo: var(--surface); top: -3px; right: -4px; }
+.sp-state { flex: none; font-size: var(--fs-small); font-weight: 500; color: var(--muted); white-space: nowrap; }
+.sp-panes { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.sp-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 1px 0 0 var(--line); }
+/* The separator is a shadow, not a border, so every panel gets exactly the same width. */
+/* The active panel: a 2 px honey border drawn above its content (so the header and the composer do not cover it) and a tinted header; aria-current says it too. */
+.sp-pane[aria-current='true']::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--honey); pointer-events: none; z-index: var(--z-3); }
+.sp-head { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: var(--fs-ui); }
+.sp-pane[aria-current='true'] .sp-head { background: var(--honey-soft); }
+.sp-pane[aria-current='true'] .sp-av .pip { --halo: var(--honey-soft); }
+.sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); }
+.sp-head .btn.icon { padding: 5px; }
+.sp-pane .thread { padding: 16px 14px 8px; }
+.sp-pane .thread:focus-visible { outline: 2px solid var(--honey); outline-offset: -4px; }
+.sp-pane .composer { padding: 8px 12px 12px; }
+.sp-pane .composer-meta { gap: 8px; }
+.sp-skel { padding: 12px; } .sp-skel .skel { flex: 1; }
+.sp-free { padding: 12px; }
+.sp-slot { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
+.sp-slot:hover { background: var(--surface-2); color: var(--ink); }
+.sp-empty { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; }
+.sp-pick { display: flex; flex-direction: column; gap: 12px; }
+.sp-pick section { display: flex; flex-direction: column; gap: 6px; }
+.sp-pick-list { max-height: 42vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.sp-pick-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-pick-rows li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 4px 2px 22px; border-radius: 8px; font-size: var(--fs-ui); font-weight: 600; }
+.sp-pick-rows li .hex { --s: 22px; }
+.sp-pick-rows em { margin-left: 8px; font-style: normal; font-size: var(--fs-micro); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.sp-pick-rows .chip { flex: none; }
+.sp-pick .switcher-group { display: flex; align-items: center; gap: 6px; } .sp-pick .switcher-group .sg-count { margin-left: auto; }
+@media (max-width: 1100px) { .sp { height: 80vh; } }

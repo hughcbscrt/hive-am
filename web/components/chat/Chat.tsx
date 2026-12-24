@@ -189,9 +189,11 @@ interface Pic { id: string; name: string; data: string; type: string; size: numb
 const MAX_FILES = 5, MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Owns the draft text, so each keystroke re-renders only this small box. */
-const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools }: {
+const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools, dense }: {
   agentId: string; name: string; running: boolean; queued: number; readOnly: boolean;
   onSend: (prompt: string, files?: { name: string; data: string; type: string }[]) => Promise<boolean>; onStop: () => void; toolsOpen: boolean | null; onToggleTools: () => void;
+  /** A panel of the split view: the short hint. */
+  dense?: boolean;
 }) {
   const { t } = useI18n();
   const view = useChatView();
@@ -244,7 +246,7 @@ const Composer = memo(function Composer({ agentId, name, running, queued, readOn
           <button className="btn primary icon" onClick={() => void send()} disabled={!text.trim() && !images.length} aria-label={t('chat.send')}><ArrowUp size={18} /></button>
         </div>
       )}
-      <div className="composer-meta"><span>{t('chat.keys')}</span>
+      <div className="composer-meta"><span>{dense ? t('chat.keysShort') : t('chat.keys')}</span>
         <div className="seg sm" role="group" aria-label={t('chat.view')}>
           <button type="button" aria-pressed={view === 'normal'} onClick={() => setChatView('normal')}>{t('chat.view.normal')}</button>
           <button type="button" aria-pressed={view === 'compact'} onClick={() => setChatView('compact')}>{t('chat.view.compact')}</button>
@@ -258,7 +260,11 @@ export type SendResult = { ok: true } | { ok: false; error: string };
 /** What other parts of the agent page can do with its chat: send a message the same way the box does (bubble, queue, undo on failure). */
 export interface ChatApi { send: (prompt: string, opts?: { quiet?: boolean }) => Promise<SendResult> }
 
-export function Chat({ agent, sessionOverride, apiRef }: { agent: Agent; sessionOverride?: string | null; apiRef?: MutableRefObject<ChatApi | null> }) {
+/**
+ * `dense`: a panel of the split view (shorter hint, narrower paddings in globals.css). `announce`: says when a turn starts and ends (only the active panel, so four panels do
+ * not repeat the same event).
+ */
+export function Chat({ agent, sessionOverride, apiRef, dense = false, announce = true }: { agent: Agent; sessionOverride?: string | null; apiRef?: MutableRefObject<ChatApi | null>; dense?: boolean; announce?: boolean }) {
   const { t } = useI18n();
   const { agents } = useHiveData(); // not `live`: the stream must not re-render this through the app-wide context
   const { clearLive } = useHiveActions();
@@ -409,8 +415,9 @@ export function Chat({ agent, sessionOverride, apiRef }: { agent: Agent; session
       {away && <button type="button" className="btn sm chat-jump" onClick={toBottom}><ArrowDown size={14} aria-hidden />{t('fa.chat.jump')}</button>}
       </div>
       </ToolsOpen.Provider>
-      <span className="chat-sr" role="status">{turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : ''}</span>
-      <Composer agentId={agent.id} name={agent.name} running={running} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools} />
+      {announce && <span className="chat-sr" role="status">{turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : ''}</span>}
+      <Composer agentId={agent.id} name={agent.name} running={running} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools}
+        dense={dense} />
     </>
   );
 }

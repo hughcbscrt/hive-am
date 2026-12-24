@@ -23,6 +23,8 @@ export interface PaletteAction {
   id: string; label: string;
   /** Hidden with no unread notice (mark all as read). */ needsUnread?: boolean;
   /** Hidden when no agent needs you (go to the next one). */ needsNeeding?: boolean;
+  /** Only on an agent's chat (`/agents/<id>`): the split view. */ needsAgentRoute?: boolean;
+  /** Other words that find it, in any language ("split", "dividida"). */ keywords?: string[];
 }
 export type PaletteItem =
   | { kind: 'pinned'; key: string; agent: PaletteAgent; /** Its key with an empty field, 1 to 9. */ digit: number }
@@ -48,6 +50,8 @@ export interface PaletteInput {
   recent?: string[];
   /** Some agent needs you (`needing` in lib/attentionRules.ts is not empty). */
   anyNeeding?: boolean;
+  /** The page is an agent's chat (`/agents/<id>`). */
+  agentRoute?: boolean;
   goTo: GoTo[];
   actions: PaletteAction[];
   /** Provider names to match besides their ids (e.g. "Claude Code"). */
@@ -97,8 +101,9 @@ export function paletteSections(input: PaletteInput): { sections: PaletteSection
   const viaRank = (i: PaletteItem) => (i.kind === 'screen' && i.via ? 1 : 0);
   sections.push({ id: 'screens', items: input.goTo.filter((g) => (q ? screenHit(g) : !g.more)).map(screen).sort((a, b) => viaRank(a) - viaRank(b)) });
   const anyUnread = Object.keys(input.unread).length > 0;
-  const shows = (a: PaletteAction) => (anyUnread || !a.needsUnread) && (!!input.anyNeeding || !a.needsNeeding);
-  sections.push({ id: 'actions', items: input.actions.filter((a) => shows(a) && hit(a.label)).map((action) => ({ kind: 'action', key: `x:${action.id}`, action })) });
+  const shows = (a: PaletteAction) => (anyUnread || !a.needsUnread) && (!!input.anyNeeding || !a.needsNeeding) && (!!input.agentRoute || !a.needsAgentRoute);
+  const actionHit = (a: PaletteAction) => hit(a.label) || (!!q && (a.keywords ?? []).some(hit));
+  sections.push({ id: 'actions', items: input.actions.filter((a) => shows(a) && actionHit(a)).map((action) => ({ kind: 'action', key: `x:${action.id}`, action })) });
 
   const shown = sections.filter((s) => s.items.length > 0);
   return { sections: shown, items: shown.flatMap((s) => s.items), more };
