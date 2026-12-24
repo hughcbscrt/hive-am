@@ -89,6 +89,14 @@ export function turnEnd(agentId: string, prev: TurnLike | undefined, status: Age
 /** False when you are looking at the agent, and when a delegated turn ended well (its orchestrator tells you instead). */
 export const shouldRecord = (end: TurnEnd, seen: boolean): boolean => !seen && !(end.kind === 'done' && end.source === 'dispatch');
 
+/**
+ * The agents on screen: the ones in the visible panels while the split view registered them (`panels`, even empty), otherwise
+ * the agent of the route (`/agents/<id>`), as before the split view.
+ */
+export const seenIds = (routeAgent: string | null, panels: string[] | null): string[] => (panels ? panels : routeAgent ? [routeAgent] : []);
+/** An agent counts as seen when it is on screen and the tab is visible. */
+export const isSeen = (id: string, seen: string[], tabVisible: boolean): boolean => tabVisible && seen.includes(id);
+
 export const addNotice = (unread: Unread, end: TurnEnd): Unread =>
   ({ ...unread, [end.agentId]: { kind: end.kind, at: end.at, snippet: end.snippet, ...(end.ask === true && end.kind === 'done' ? { ask: true as const } : {}) } });
 
