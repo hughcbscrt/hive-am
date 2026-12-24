@@ -97,6 +97,15 @@ export async function createTerminal(spec: TerminalSpec) {
   return { id: t.id, title: t.title, cwd: t.cwd };
 }
 
+/** A new name for a terminal's tab, also when its shell has ended. Spaces at the ends and control characters go, and at most 60 characters stay. null when there is no such terminal. */
+export function renameTerminal(id: string, title: unknown): { id: string; title: string } | null {
+  const t = terms.get(id); if (!t) return null;
+  const clean = typeof title === 'string' ? title.replace(/\p{Cc}/gu, '').trim().slice(0, 60).trim() : '';
+  if (!clean) throw new TerminalError('The terminal needs a name');
+  t.title = clean;
+  return { id: t.id, title: t.title };
+}
+
 export function closeTerminal(id: string): boolean {
   const t = terms.get(id); if (!t) return false;
   try { if (!t.exit) t.pty.kill(); } catch { /* already gone */ }

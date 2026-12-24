@@ -3,16 +3,39 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, FileText, FolderOpen, Plus, SquareTerminal, X } from 'lucide-react';
 import { useDock } from '@/lib/dock';
 import { useI18n } from '@/lib/i18n';
-import { FolderPicker, Modal } from '@/components/ui';
+import { FolderPicker, Modal, useToast } from '@/components/ui';
 import { LogView } from '@/components/objects/LogView';
 import { XTerm } from './XTerm';
 
 const tabDomId = (key: string) => `dock-tab-${key}`;
 
+/**
+ * A terminal's name being edited, in place of its tab (not inside the button). Enter or leaving the field saves, Esc cancels. Its keys stay
+ * here: the tab arrows, Delete, the page's shortcuts and dialogs do not see them (Ctrl+` still does, it listens in the capture phase).
+ */
+function RenameInput({ value, label, onDone }: { value: string; label: string; onDone: (title: string | null, refocus: boolean) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  const [v, setV] = useState(value);
+  useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
+  const finish = (title: string | null, refocus: boolean) => { if (done.current) return; done.current = true; onDone(title, refocus); };
+  return (
+    <input ref={ref} className="dock-rename" value={v} maxLength={60} aria-label={label} spellCheck={false} onChange={(e) => setV(e.target.value)} onBlur={() => finish(v, false)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;      // Enter and Esc that close an IME composition belong to it
+        if (e.key === 'Enter') { e.preventDefault(); finish(v, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(null, true); }
+      }} />
+  );
+}
+
 /** The bottom panel: terminals and object logs in tabs, resizable by its top edge, opened with Ctrl+`. Hiding it keeps the terminals mounted, so a full screen app keeps its modes and scroll. */
 export function TerminalDock() {
   const { t } = useI18n();
   const d = useDock();
+  const toast = useToast();
+  const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const drag = useRef<{ y: number; h: number } | null>(null);
 
@@ -24,9 +47,21 @@ export function TerminalDock() {
   }, [d]);
 
   const activeKnown = d.tabs.some((x) => x.key === d.active);
-  /** Arrows/Home/End move between tabs, Delete closes the focused one. */
+  /** Only terminals are renamed: double click or F2. Logs keep the object's name. */
+  const startEdit = (key: string) => { if (d.tabs.find((x) => x.key === key)?.kind !== 'term') return; d.setActive(key); setEditing(key); };
+  /** A blank or unchanged name sends nothing. Enter and Esc give the focus back to the tab; leaving the field leaves it where it went. */
+  const endEdit = (key: string, before: string, title: string | null, refocus: boolean) => {
+    setEditing(null);
+    if (refocus) requestAnimationFrame(() => document.getElementById(tabDomId(key))?.focus());
+    const next = title?.trim();
+    if (!next || next === before) return;
+    d.renameTab(key, next).catch((e) => toast(t('dock.rename.failed', { error: e instanceof Error ? e.message : String(e) }), 'err'));
+  };
+  /** Arrows/Home/End move between tabs, Delete closes the focused one, F2 renames it. */
   const tabKey = (e: React.KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement) return;
     const keys = d.tabs.map((x) => x.key); const i = keys.indexOf(d.active ?? ''); let n: number | null = null;
+    if (e.key === 'F2' && i >= 0) { e.preventDefault(); startEdit(keys[i]); return; }
     if (e.key === 'ArrowRight') n = (i + 1) % keys.length; else if (e.key === 'ArrowLeft') n = (i - 1 + keys.length) % keys.length;
     else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = keys.length - 1;
     else if (e.key === 'Delete' && i >= 0) { e.preventDefault(); d.closeTab(keys[i]); return; }
@@ -44,11 +79,15 @@ export function TerminalDock() {
             // The close button is a sibling of the tab, not inside it: a button must not contain another control.
             return (
               <div key={x.key} className={`dock-tabwrap ${on ? 'on' : ''}`}>
-                <button id={id} type="button" role="tab" aria-selected={on} aria-controls={`${id}-panel`} tabIndex={on || (!activeKnown && x === d.tabs[0]) ? 0 : -1} className="dock-tab-btn" onClick={() => d.setActive(x.key)} title={x.kind === 'term' ? x.cwd : t('obj.logs')}>
-                  {x.kind === 'term' ? <SquareTerminal size={14} /> : <FileText size={14} />}
-                  <span className="nm">{x.title}</span>
-                  {x.kind === 'term' && x.ended !== undefined && <i className="odot off" title={t('dock.ended', { code: x.ended ?? '' })} />}
-                </button>
+                {editing === x.key && x.kind === 'term' ? (
+                  <RenameInput value={x.title} label={t('dock.rename.label')} onDone={(title, refocus) => endEdit(x.key, x.title, title, refocus)} />
+                ) : (
+                  <button id={id} type="button" role="tab" aria-selected={on} aria-controls={`${id}-panel`} tabIndex={on || (!activeKnown && x === d.tabs[0]) ? 0 : -1} className="dock-tab-btn" onClick={() => d.setActive(x.key)} onDoubleClick={() => startEdit(x.key)} title={x.kind === 'term' ? `${x.cwd} · ${t('dock.rename.hint')}` : t('obj.logs')}>
+                    {x.kind === 'term' ? <SquareTerminal size={14} /> : <FileText size={14} />}
+                    <span className="nm">{x.title}</span>
+                    {x.kind === 'term' && x.ended !== undefined && <i className="odot off" title={t('dock.ended', { code: x.ended ?? '' })} />}
+                  </button>
+                )}
                 <button type="button" className="dock-x" tabIndex={-1} onClick={() => d.closeTab(x.key)} aria-label={`${t('common.close')}: ${x.title}`}><X size={12} /></button>
               </div>
             );

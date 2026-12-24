@@ -28,6 +28,7 @@ Un panel al pie de todas las pantallas guarda **terminales** (shells reales de t
 ## Las pestañas
 
 - Cada pestaña es una terminal o los logs de un recurso. La **×** cierra la pestaña; cerrar una terminal la termina.
+- Para **renombrar una terminal**, haz doble clic en su pestaña o pulsa **F2** cuando la pestaña tenga el foco. Escribe el nombre nuevo (hasta 60 caracteres) y pulsa **Enter**, o haz clic en otro lado, para guardarlo; **Esc** deja el nombre anterior. Un nombre vacío no se guarda. El nombre lo guarda el servidor: se conserva al recargar la página y se pierde con la terminal. También funciona en una terminal cuyo shell ya terminó. Las pestañas de logs conservan el nombre del recurso.
 - Un punto gris indica que el shell terminó. El código de salida aparece en el aviso al pasar el ratón y escrito en la propia terminal ("Terminó con código N").
 - Puedes tener hasta **12** terminales a la vez.
 
