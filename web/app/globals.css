@@ -1549,6 +1549,8 @@ a.chip.clone:hover { background: color-mix(in srgb, #6a5acd 22%, var(--surface))
 @container wsh (max-width: 760px) { .wsh-wide { display: none; } .wsh-narrow { display: block; } }
 /* With the Split view button the always visible controls may not fit a narrow header: they wrap under each other instead of pushing the bar wider; the name keeps some room. */
 @container wsh (max-width: 760px) { .wsh-actions { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; } .wsh-id { min-width: 140px; } }
+/* The agent header carries that button: its other actions fold into the "more" menu earlier, so the name and its chips keep the room they had. */
+@container wsh (max-width: 1000px) { .wsh:has(.split-toggle) .wsh-wide { display: none; } .wsh:has(.split-toggle) .wsh-narrow { display: block; } }
 
 /* ---------- utilities (instead of repeating inline styles) ---------- */
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -1887,9 +1889,9 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .sp-pane .thread:focus-visible { outline: 2px solid var(--honey); outline-offset: -4px; }
 .sp-pane .composer { padding: 8px 12px 12px; }
 .sp-pane .composer-meta { gap: 8px; }
-.sp-skel { padding: 12px; } .sp-skel .skel { flex: 1; }
-.sp-free { padding: 12px; }
-.sp-slot { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
+/* The gap is a margin of the child, not a padding of the panel: with `flex: 1 1 0` a padding adds to the panel's width and the empty one would end up wider. */
+.sp-skel .skel { flex: 1; margin: 12px; }
+.sp-slot { flex: 1; min-height: 0; margin: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
 .sp-slot:hover { background: var(--surface-2); color: var(--ink); }
 .sp-empty { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; }
 .sp-pick { display: flex; flex-direction: column; gap: 12px; }
