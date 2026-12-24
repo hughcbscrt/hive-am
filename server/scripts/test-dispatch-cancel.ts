@@ -91,6 +91,8 @@ const A = await send(o1.id, 'cx-w1', 'hold:A');
 const B = await send(o1.id, 'cx-w1', 'hold:B');
 const C = await send(o1.id, 'cx-w1', 'say:C answered');
 check(A.status === 'running' && B.status === 'queued' && C.status === 'queued' && queueDepth(w1.id) === 2, 'A runs and B and C are queued behind it');
+const startedAt = liveTurn(w1.id)?.startedAt;
+check(typeof startedAt === 'number' && Math.abs(Date.now() - startedAt) < 5000, `the live turn says when it started (${startedAt}), so a page opened mid-turn shows the real running time`);
 const cb = await rpc('tools/call', { name: 'dispatch_cancel', arguments: { id: B.id } });
 check(toolText(cb) === `Task ${B.id} for cx-w1 cancelled before it started.` && !cb.result.isError, `dispatch_cancel on a queued task says so (${toolText(cb)})`);
 check(row(B.id).status === 'cancelled' && !!row(B.id).finished_at && row(B.id).result === 'Cancelled by the orchestrator before it finished.', 'its row is cancelled, with the finish time and the fixed text');

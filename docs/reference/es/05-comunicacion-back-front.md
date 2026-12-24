@@ -62,7 +62,7 @@ Navegador ── WebSocket directo ──▶ ws://<hostname>:4400/ws
 | `POST /api/agents/:id/resume-session` | `{ session_id }` | Hace actual una sesión **directa** anterior del agente. 400 si no es suya o es de delegación. |
 | `GET /api/agents/:id/history?session=<id>` | — | `{ session_id, messages: ChatMessage[] }`. Sin `session`, usa la actual. 400 si la sesión no pertenece al agente. |
 | `GET /api/agents/:id/stats?session=<id>` | — | `SessionStats` (ver [documento 10](10-chat-y-visualizacion.md)). |
-| `GET /api/agents/:id/live` | — | Turno en curso `{ turnId, prompt, events[], source }` o `null`. |
+| `GET /api/agents/:id/live` | — | Turno en curso `{ turnId, prompt, events[], source, startedAt }` o `null`. `startedAt` es cuándo empezó el turno (epoch ms). |
 | `GET /api/agents/:id/sessions` | — | Filas de `agent_sessions` (con `from_name` en las delegaciones). |
 
 ### Sesiones de todos los agentes
@@ -218,7 +218,7 @@ finished: { [agentId]: number }      // contador de turnos terminados
 | Momento | Qué ocurre |
 |---|---|
 | Montaje | `refresh()` carga agentes, tipos, skills, colonias y el registro de delegaciones; aparte se piden los proveedores. `ready` pasa a `true` solo cuando la API ha respondido; si falla, `error` guarda el mensaje (traducido) y el store reintenta con una pausa creciente (de 2 s hasta 15 s). `retry()` lo fuerza, y las pantallas muestran un aviso de error con un botón *Reintentar* en lugar de listas vacías. |
-| WebSocket abierto | `refresh(['agents'])`; luego, para cada agente con `live: true`, se pide `GET /live` y se **reconstruye** el turno con sus eventos acumulados. Así, recargar la página a mitad de un turno no pierde lo ya mostrado. |
+| WebSocket abierto | `refresh(['agents'])`; luego, para cada agente con `live: true`, se pide `GET /live` y se **reconstruye** el turno con sus eventos acumulados y su `startedAt`, así que su tiempo es el real (un servidor que no lo envía deja el turno marcado `guessed`, sin tiempo en el Tablero). Así, recargar la página a mitad de un turno no pierde lo ya mostrado. |
 | `agents_changed` | `refresh(['agents','colonies','connections'])` y, con espera (400 ms), una recarga de `dispatches`. |
 | `turn_start` | Crea un `LiveTurn` vacío para ese agente. |
 | `event` | Pliega el evento en el `LiveTurn` (ver [documento 10](10-chat-y-visualizacion.md)). Ignora eventos de un `turnId` distinto al actual. |

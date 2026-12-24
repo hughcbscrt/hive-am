@@ -1,10 +1,36 @@
 # Agents
 
-An agent is a coding assistant with a name of its own. It has a provider (Claude Code, OpenCode, Kiro or Cursor), a folder where it works, some instructions and some permissions. The **Agents** section is where you see them all in a table, create new ones and open each one. You edit an agent's settings in a side panel that opens from its screen.
+An agent is a coding assistant with a name of its own. It has a provider (Claude Code, OpenCode, Kiro or Cursor), a folder where it works, some instructions and some permissions. The **Agents** section is where you see them all, on a board or in a table, create new ones and open each one. You edit an agent's settings in a side panel that opens from its screen.
 
 ## The agent list
 
-Open **Agents** in the menu on the left. You will see a table with all your agents.
+Open **Agents** in the menu on the left. Next to the filters, **Board | Table** picks how you see them; the browser remembers your choice, and the first time you see the **Board**. The search and the filters work the same in both.
+
+## The Board
+
+The Board answers "what needs me right now". Its height depends on the agents that are doing something, not on how many you have, so with dozens of agents it still fits in a screen or two.
+
+- **The summary at the top:** how many need your attention, how many are working, how many are idle and the total. Each number takes you to its section. If the live connection to the server drops, it says **No live connection. The state may be out of date.** and the cards keep what they last showed.
+- **Need your attention:** a card for each agent that failed, that seems to ask you something (its last reply ends with a question; it is a guess, so it is always worded "seems to") or that finished while you were elsewhere, in that order and the most recent first. Up to 12 cards; **Show n more** shows the rest. With nobody, a single line: **Nobody needs you right now.**
+- **Working now:** a card for each agent that is working, orchestrators first and then the one that has been running the longest. With nobody, one line.
+- **Idle:** everyone else, one group per colony, all folded. Click a colony to unfold it (the browser remembers it); while you search, the groups with matches open by themselves.
+
+Each card shows the agent's name, role, colony, provider and model, its state with an icon (failed, seems to ask you something, finished unread or working), the same line the chat's side list shows, and:
+
+- **While it works:** for how long (also after reloading the page), and its context use when the agent reports it.
+- **Queue:** how many messages are waiting for it.
+- **Folder:** `Folder: +120 −30 · 4 files`, the lines added and removed in its working folder. Several agents can work in the same folder, so this counts the **folder**, not the agent; when others share it the card says so ("shared with 3 other agents").
+- **Mark as read** removes that agent's notice (and only that one).
+- **Dismiss** appears on an agent left in error. It hides the card until that agent changes again (a new turn, for example); the agent keeps its red dot in the chat's side list. **Ctrl .** skips it too. It is only for this browser.
+- **The star** pins or unpins the agent (see [chapter 1](01-getting-started.md)).
+
+Click a card, or reach it with **Tab** and press **Enter**, to open its chat. There is no Stop button on the Board: stopping a turn loses work, so do it from the chat, where you see what you cut.
+
+**Pinned (n)**, at the top right of the Board, lists your pinned agents in their order (their numbers **1** to **9** in the command palette). The up and down arrows of each row change that order, also with the keyboard.
+
+## The Table
+
+Choose **Table** to see all your agents in rows.
 
 ![Agent table with a search box, role and provider filters and the New agent button](img/agentes-lista.jpg)
 
@@ -21,17 +47,17 @@ The columns are:
 | **Status** | Its role (**Worker** or **Orchestrator**) and whether it is idle, working or needs attention |
 | **Updated** | When it last had activity |
 
-### Search and filter
+## Search and filter
 
 - **Search:** type in the "Search by name, description or folder" field.
 - **Role filter:** **All**, **Orchestrators** or **Workers**.
 - **Provider filter:** **Any provider**, **Claude**, **OpenCode**, **Kiro** or **Cursor**.
 
-If nothing matches, you see "Nothing matches" and a button to clear the filters.
+They apply to the Board and to the Table. If nothing matches, you see "Nothing matches" and a button to clear the filters.
 
-### Open an agent
+## Open an agent
 
-Click any row (or the name). The agent's screen opens, with its chat. That screen is explained in [Chat](04-chat.md).
+Click a card of the Board or any row of the Table (or the name). The agent's screen opens, with its chat. That screen is explained in [Chat](04-chat.md).
 
 ## Create an agent
 

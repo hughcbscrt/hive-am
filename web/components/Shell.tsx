@@ -138,9 +138,12 @@ function Commands({ palette, setPalette, sheet, setSheet, collapsed, onToggleRai
   const path = usePathname();
   const toast = useToast();
   const { needing, announce } = useAttention();
-  // The next agent that needs you after the one on screen; with nobody, said aloud and as a toast.
+  // The next agent that needs you after the one on screen; with nobody, said aloud and as a toast. The list at the last jump
+  // stays in memory only (never saved), so the walk goes on past an agent whose notice was cleared by opening it.
+  const walked = useRef<string[]>([]);
   const jumpNeeding = () => {
-    const next = nextNeeding(needing, /^\/agents\/([^/]+)/.exec(path ?? '')?.[1] ?? null);
+    const next = nextNeeding(needing, /^\/agents\/([^/]+)/.exec(path ?? '')?.[1] ?? null, walked.current);
+    walked.current = needing.map((n) => n.id);
     if (next) return router.push(`/agents/${next}`);
     announce(t('attn.noneNeeding')); toast(t('attn.noneNeeding'));
   };

@@ -227,6 +227,9 @@ Solo preferencias de vista; si se borran, la interfaz funciona igual.
 | `hive-am.agents.q` | texto | `agents/page.tsx`: búsqueda de la lista de agentes |
 | `hive-am.agents.role` | `all` \| rol | `agents/page.tsx`: filtro por rol de la lista de agentes |
 | `hive-am.agents.provider` | `all` \| proveedor | `agents/page.tsx`: filtro por proveedor de la lista de agentes |
+| `hive-am.agents.view` | `board` \| `table` | `agents/page.tsx`: la vista de la pantalla Agentes (Tablero por defecto) |
+| `hive-am.board.folded` | JSON `{ claveDeGrupo: boolean }` | `AgentBoard.tsx` (reglas en `lib/boardRules.ts`): los grupos de colonia de En reposo que desplegaste en el Tablero (`false`); una clave ausente está plegada; los ids de colonias que ya no existen se quitan en el siguiente cambio |
+| `hive-am.board.dismissed` | JSON `{ idAgente: updated_at }` | `lib/attention.tsx`: agentes ocultos del Tablero y de Ctrl/⌘ . con **Descartar**, hasta que cambie su `updated_at`; las entradas de agentes borrados o cambiados se podan cuando ya cargaron los agentes |
 | `hive-am.draft.<agentId>` | texto | `Chat.tsx`: el mensaje sin enviar de cada agente (una clave por agente) |
 | `hive-am.dock` | JSON `{ open, height, active }` | `lib/dock.tsx`: estado del panel inferior de terminales |
 | `hive-am.logsize` | número (10 a 20) | `LogPane.tsx`: tamaño del texto de los logs de recursos |

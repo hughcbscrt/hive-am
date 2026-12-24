@@ -46,9 +46,20 @@ const TRAILING = /[\s)\]"'`“”‘’«»*_\p{Extended_Pictographic}\u{FE0F}\u
 /** Lower case and letters only, with an `mcp__<server>__` prefix dropped (as components/chat/ToolCall.tsx reads tool names). */
 const toolName = (name: string): string => (/^mcp__.+?__(.+)$/.exec(name)?.[1] ?? name).toLowerCase().replace(/[^a-z]/g, '');
 
+// A Markdown fence line (``` or ~~~, up to three spaces in), opening or closing a code block.
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/** Whether the text ends with a code block, closed or still open: its last paragraph is code, not a question to you. */
+function endsWithCode(text: string): boolean {
+  const lines = text.trimEnd().split('\n');
+  let open = false;
+  for (const l of lines) if (FENCE.test(l)) open = !open;
+  return open || FENCE.test(lines[lines.length - 1]);
+}
+
 /**
  * Whether a turn seems to end by asking you something: its last block is an `AskUserQuestion` call, or the last paragraph
- * of its last text block ends with a question mark. A guess (an "Anything else?" counts), so it is always worded "seems to".
+ * of its last text block ends with a question mark (a code block there does not count, whatever its last line says).
+ * A guess (an "Anything else?" counts), so it is always worded "seems to".
  */
 export function askedQuestion(blocks: Block[]): boolean {
   const last = blocks[blocks.length - 1];
@@ -56,6 +67,7 @@ export function askedQuestion(blocks: Block[]): boolean {
   for (let i = blocks.length - 1; i >= 0; i--) {
     const b = blocks[i];
     if (b.type !== 'text') continue;
+    if (endsWithCode(b.text)) return false;
     const para = b.text.trim().split(/\n\s*\n/).pop() ?? '';
     return /[?？]$/.test(para.replace(TRAILING, ''));
   }
@@ -148,6 +160,20 @@ export function attentionKind(status: Agent['status'], notice?: Notice): Attenti
 export type Dismissed = Record<string, number>;
 export const DISMISSED_KEY = 'hive-am.board.dismissed';
 export interface Needing { id: string; kind: AttentionKind; at: number }
+/** Whatever was stored, only ids with a number. */
+export function parseDismissed(raw: unknown): Dismissed {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'number')) as Dismissed;
+}
+/** Hides an agent until its `updated_at` changes (any new turn changes it). */
+export const dismiss = (dismissed: Dismissed, id: string, updatedAt: number): Dismissed => ({ ...dismissed, [id]: updatedAt });
+/** Drops agents that no longer exist or changed since (their entry no longer hides anything). Only when `ready`; same object when nothing changes. */
+export function pruneDismissed(dismissed: Dismissed, agents: Pick<Agent, 'id' | 'updated_at'>[], ready: boolean): Dismissed {
+  if (!ready) return dismissed;
+  const at = new Map(agents.map((a) => [a.id, a.updated_at]));
+  const kept = Object.entries(dismissed).filter(([id, v]) => at.get(id) === v);
+  return kept.length === Object.keys(dismissed).length ? dismissed : Object.fromEntries(kept);
+}
 
 /**
  * The agents that need you: failed, then asks, then done; the most recent first inside each (the notice's time, or
@@ -165,12 +191,22 @@ export function needing(agents: Pick<Agent, 'id' | 'status' | 'updated_at'>[], u
 
 /**
  * Where `Ctrl/⌘ .` goes: the entry after the agent you are on (wrapping around), the first one when you are on none of
- * them, and null when there is nobody else. No hidden state: pressing it again moves on from where you landed.
+ * them, and null when there is nobody else. `before` is the list as it was at the previous jump (the caller keeps it in
+ * memory): opening an agent clears its notice and takes it out of `list`, so when you are on such an agent the walk goes on
+ * from its old place, to the next agent of `before` that still needs you, instead of starting over from the first.
  */
-export function nextNeeding(list: { id: string }[], currentId: string | null): string | null {
+export function nextNeeding(list: { id: string }[], currentId: string | null, before: string[] = []): string | null {
   const at = currentId ? list.findIndex((n) => n.id === currentId) : -1;
-  if (at < 0) return list[0]?.id ?? null;
-  return list.length > 1 ? list[(at + 1) % list.length].id : null;
+  if (at >= 0) return list.length > 1 ? list[(at + 1) % list.length].id : null;
+  const was = currentId ? before.indexOf(currentId) : -1;
+  if (was >= 0) {
+    const still = new Set(list.map((n) => n.id));
+    for (let i = 1; i < before.length; i++) {
+      const id = before[(was + i) % before.length];
+      if (still.has(id)) return id;
+    }
+  }
+  return list[0]?.id ?? null;
 }
 
 /** Delegations an agent started that have not finished, the oldest first. */

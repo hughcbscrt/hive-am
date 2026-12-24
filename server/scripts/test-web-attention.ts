@@ -106,6 +106,9 @@ eq('asks: an MCP AskUserQuestion', askedQuestion([tool('mcp__x__AskUserQuestion'
 eq('asks: AskUserQuestion not last, then a plain text', askedQuestion([tool('AskUserQuestion'), ...txt('Done.')]), false);
 eq('asks: the last text counts even after a tool', askedQuestion([...txt('¿Lo corro?'), tool('Read')]), true);
 eq('asks: no text at all', askedQuestion([tool('Read')]), false);
+for (const q of ['Corre esto:\n\n```\nnpm test -- --grep "why?"\n```', 'Listo.\n\n```sql\nSELECT 1 WHERE a = ?\n```\n', '```\nfoo?\n\nbar?\n```', '¿Lo corro?\n\n~~~\nls\n~~~', 'Mira:\n\n```ts\nconst ok = a ?'])
+  eq(`does not ask: ends with a code block ${JSON.stringify(q)}`, askedQuestion(txt(q)), false);
+eq('asks: a question after a code block still asks', askedQuestion(txt('```\nls?\n```\n\n¿Lo corro?')), true);
 
 // turnEnd and addNotice carry ask only when true, only for a done end
 eq('turnEnd: a question marks ask', turnEnd('a', turn({ blocks: txt('¿Procedo?') }), 'idle', false, NOW), { agentId: 'a', kind: 'done', source: 'user', at: NOW, snippet: '¿Procedo?', ask: true });
@@ -149,6 +152,23 @@ eq('next: null for an empty list', nextNeeding([], 'a'), null);
 eq('next: null when the only one is the current', nextNeeding([{ id: 'a' }], 'a'), null);
 eq('next: the only one when you are elsewhere', nextNeeding([{ id: 'a' }], 'b'), 'a');
 eq('next: two errors alternate', [nextNeeding(L.slice(0, 2), 'a'), nextNeeding(L.slice(0, 2), 'b')], ['b', 'a']);
+eq('next: on an agent that left the list, the one after its old place', nextNeeding([{ id: 'a' }, { id: 'c' }], 'b', ['a', 'b', 'c']), 'c');
+eq('next: from the last old place it wraps to the first still listed', nextNeeding([{ id: 'b' }], 'c', ['a', 'b', 'c']), 'b');
+eq('next: an old list that no longer matters, the first', [nextNeeding(L, 'zz', ['x', 'zz']), nextNeeding(L, 'zz', ['x', 'y'])], ['a', 'a']);
+// The walk with two persistent errors and two done notices: opening a done agent clears its notice (it leaves the list).
+{
+  const agents = [ag('E1', 'error', 2), ag('E2', 'error', 1), ag('N1'), ag('N2')];
+  let un: Unread = { N1: { kind: 'done', at: 20, snippet: '' }, N2: { kind: 'done', at: 10, snippet: '' } };
+  let on: string | null = null, before: string[] = [];
+  const seen: (string | null)[] = [];
+  for (let i = 0; i < 6; i++) {
+    const now = needing(agents, un);
+    const next = nextNeeding(now, on, before);
+    before = now.map((n) => n.id); on = next; seen.push(next);
+    if (next) un = markRead(un, next);
+  }
+  eq('next: pressed again goes on, errors are not repeated in between', seen, ['E1', 'E2', 'N1', 'N2', 'E1', 'E2']);
+}
 
 // statusLine, with the real catalogues
 const names: Record<string, string> = { w1: 'Reviewer', w2: 'Tester', w3: 'Docs' };
