@@ -160,6 +160,20 @@ export function attentionKind(status: Agent['status'], notice?: Notice): Attenti
 export type Dismissed = Record<string, number>;
 export const DISMISSED_KEY = 'hive-am.board.dismissed';
 export interface Needing { id: string; kind: AttentionKind; at: number }
+/** Whatever was stored, only ids with a number. */
+export function parseDismissed(raw: unknown): Dismissed {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'number')) as Dismissed;
+}
+/** Hides an agent until its `updated_at` changes (any new turn changes it). */
+export const dismiss = (dismissed: Dismissed, id: string, updatedAt: number): Dismissed => ({ ...dismissed, [id]: updatedAt });
+/** Drops agents that no longer exist or changed since (their entry no longer hides anything). Only when `ready`; same object when nothing changes. */
+export function pruneDismissed(dismissed: Dismissed, agents: Pick<Agent, 'id' | 'updated_at'>[], ready: boolean): Dismissed {
+  if (!ready) return dismissed;
+  const at = new Map(agents.map((a) => [a.id, a.updated_at]));
+  const kept = Object.entries(dismissed).filter(([id, v]) => at.get(id) === v);
+  return kept.length === Object.keys(dismissed).length ? dismissed : Object.fromEntries(kept);
+}
 
 /**
  * The agents that need you: failed, then asks, then done; the most recent first inside each (the notice's time, or
