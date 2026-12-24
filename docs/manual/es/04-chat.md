@@ -8,12 +8,13 @@ Al abrir un agente llegas a su pantalla: la conversación con él, una barra con
 
 ## La cabecera
 
-Arriba ves el nombre del agente, su rol, el proveedor, el modelo y su estado (por ejemplo **Inactivo**). A la derecha hay cuatro controles:
+Arriba ves el nombre del agente, su rol, el proveedor, el modelo y su estado (por ejemplo **Inactivo**). A la derecha hay cinco controles:
 
 | Control | Para qué sirve |
 |---|---|
 | **Nueva conversación** | Empieza una conversación nueva con el agente (ver más abajo) |
 | **Chat** / **Cambios** | Alterna entre la conversación y el explorador de cambios git de la carpeta del agente. **Cambios** muestra el número de archivos modificados. Ver [Explorador de cambios](11-explorador-de-cambios-git.md) |
+| Estrella | Fija o quita de los fijados al agente: los fijados se abren con **1** a **9** desde la paleta de comandos (hasta 9; ver [capítulo 1](01-primeros-pasos.md)) |
 | **Terminal** | Abre una terminal en la carpeta del agente. Ver [Terminales](12-terminales.md) |
 | **Ajustes** | Abre el panel de ajustes del agente. Ver [Agentes](03-agentes.md) |
 
@@ -27,7 +28,8 @@ A la izquierda de la conversación hay una lista con todos tus agentes, agrupado
 - Usa **Buscar un agente** para filtrar. Mientras buscas, todo grupo con coincidencias se ve abierto; al borrar la búsqueda vuelven los grupos que tenías plegados.
 - Cada agente muestra su proveedor y cuánto hace que tuvo actividad, siempre en una línea (un nombre de modelo largo se recorta), así que todas las filas miden lo mismo y nunca se mueven cuando un agente cambia de estado.
 - La línea bajo el nombre dice en qué está el agente, por este orden: las delegaciones que espera ("Delegó a Reviewer: revisa el diff", con "(en cola)" mientras el trabajador no empezó; "Delegó 3 tareas: Reviewer, Tester, Docs" si son varias); lo que hace en vivo (por ejemplo "Pensando…" o una herramienta en curso); "Terminó: …" con el principio de su respuesta si terminó mientras mirabas otra cosa; "Necesita atención" tras un error; si no, su descripción.
-- El punto del avatar es honey y pulsa mientras el agente trabaja, rojo si necesita atención y verde si terminó y aún no lo viste (ver **Actividad** en el [capítulo 1](01-primeros-pasos.md)). Los lectores de pantalla también oyen el estado. El encabezado de una colonia muestra una pequeña píldora con un punto y el número de agentes con algo sin leer (roja si alguno falló), plegado o no.
+- El punto del avatar tiene una forma por estado: un disco miel que late mientras el agente trabaja, un rombo rojo si necesita atención, un anillo verde hueco si terminó y aún no lo viste, y ese anillo relleno de miel si su respuesta parece preguntarte algo (ver **Actividad** en el [capítulo 1](01-primeros-pasos.md)). Los lectores de pantalla también oyen el estado.
+- Al pasar el cursor o enfocar una fila aparece una estrella en su esquina superior derecha que fija o quita de los fijados al agente (un agente fijado deja su estrella visible). La fila no cambia de alto. El encabezado de una colonia muestra una pequeña píldora con un punto y el número de agentes con algo sin leer (roja si alguno falló), plegado o no.
 - El botón de la cabecera de la lista la contrae a una columna estrecha con solo las iniciales. Sigue agrupada por colonia: cada grupo empieza con un encabezado corto (las iniciales de la colonia, en su color, y cuántos agentes tiene; el nombre completo al pasar el mouse; un punto verde o rojo si alguno de sus agentes tiene algo sin leer) que lo pliega o despliega igual, y lo que pliegas ahí queda plegado también en la lista completa. Tu elección se recuerda.
 
 ## Enviar mensajes

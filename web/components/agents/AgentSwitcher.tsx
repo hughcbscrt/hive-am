@@ -8,8 +8,9 @@ import { PROVIDERS, ago } from '@/lib/meta';
 import { useI18n } from '@/lib/i18n/index';
 import { activity } from '@/lib/activity';
 import { useAttention } from '@/lib/attention';
-import { dotState, statusLine } from '@/lib/attentionRules';
+import { attentionKind, reasonOf, dotState, statusLine } from '@/lib/attentionRules';
 import { StatePip } from './StatePip';
+import { PinButton } from './PinButton';
 import { useAgentCard } from './AgentCard';
 import type { Agent } from '@/lib/types';
 import { Hex } from '@/components/ui';
@@ -52,7 +53,7 @@ export function AgentSwitcher({ activeId, collapsed = false, onToggle }: { activ
     return { count: got.length, tone: got.some((a) => unread[a.id].kind === 'error') ? 'err' : '' };
   };
   const names = useMemo(() => new Map(agents.map((a) => [a.id, a.name])), [agents]);
-  const stateLabel = (a: Agent) => { const d = dotState(a.status, unread[a.id]); return d === 'running' ? t('status.running') : d === 'err' ? t('status.error') : d === 'unread' ? t('attn.state.doneUnread') : ''; };
+  const stateLabel = (a: Agent) => { const k = attentionKind(a.status, unread[a.id]); return a.status === 'running' ? t('status.running') : k === 'failed' ? t('status.error') : k ? t(reasonOf(k)) : ''; };
 
   // Bring the active agent into view when the list mounts (arrival, reload, folding the list) or the active agent changes,
   // once its row exists; the list is left alone when the row is already visible.
@@ -105,18 +106,21 @@ export function AgentSwitcher({ activeId, collapsed = false, onToggle }: { activ
     );
   }
 
-  // One row of the full list.
+  // One row of the full list: the link, and the pin button over its corner (a sibling, since a link cannot hold a button).
   const row = (a: Agent) => {
     const line = statusLine({ agent: a, dispatches, nameOf: (id) => names.get(id), activity: activity(live[a.id]), notice: unread[a.id] }, t);
     return (
-      <Link key={a.id} href={`/agents/${a.id}`} className="sw-item" aria-current={a.id === activeId ? 'page' : undefined} {...card.bind(a.id)}>
-        <span className="sw-av"><Hex agent={a} /><StatePip state={dotState(a.status, unread[a.id])} /></span>
-        <span className="sw-body">
-          <span className="sw-top"><b>{a.name}</b>{a.role === 'orchestrator' && <em>{t('role.orchestrator')}</em>}{a.cloned_from && agents.some((x) => x.id === a.cloned_from) && <em className="clone" title={t('agent.cloneOf', { name: agents.find((x) => x.id === a.cloned_from)!.name })}><Copy size={9} aria-hidden />{agents.find((x) => x.id === a.cloned_from)!.name}</em>}</span>
-          <span className={`sw-sub ${line.kind === 'desc' ? (a.description ? '' : 'blank') : line.kind}`}>{line.text}</span>
-          <span className="sw-meta"><i style={{ background: PROVIDERS[a.provider].color }} /><span className="sw-model">{PROVIDERS[a.provider].short}{a.model ? ` · ${a.model}` : ''}</span><span className="sw-ago">{!!a.queued && a.queued > 0 ? t('queue.count', { count: a.queued }) : ago(a.updated_at)}</span></span>
-        </span>
-      </Link>
+      <div key={a.id} className="sw-row">
+        <Link href={`/agents/${a.id}`} className="sw-item" aria-current={a.id === activeId ? 'page' : undefined} {...card.bind(a.id)}>
+          <span className="sw-av"><Hex agent={a} /><StatePip state={dotState(a.status, unread[a.id])} /></span>
+          <span className="sw-body">
+            <span className="sw-top"><b>{a.name}</b>{a.role === 'orchestrator' && <em>{t('role.orchestrator')}</em>}{a.cloned_from && agents.some((x) => x.id === a.cloned_from) && <em className="clone" title={t('agent.cloneOf', { name: agents.find((x) => x.id === a.cloned_from)!.name })}><Copy size={9} aria-hidden />{agents.find((x) => x.id === a.cloned_from)!.name}</em>}</span>
+            <span className={`sw-sub ${line.kind === 'desc' ? (a.description ? '' : 'blank') : line.kind}`}>{line.text}</span>
+            <span className="sw-meta"><i style={{ background: PROVIDERS[a.provider].color }} /><span className="sw-model">{PROVIDERS[a.provider].short}{a.model ? ` · ${a.model}` : ''}</span><span className="sw-ago">{!!a.queued && a.queued > 0 ? t('queue.count', { count: a.queued }) : ago(a.updated_at)}</span></span>
+          </span>
+        </Link>
+        <PinButton agent={a} className="sw-pin" />
+      </div>
     );
   };
 

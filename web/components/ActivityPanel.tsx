@@ -79,7 +79,7 @@ export function ActivityPanel({ id, wrap, button, onClose }: { id: string; wrap:
                     <span className="sw-av"><Hex agent={a} /><StatePip state={dotState(a.status, n)} /></span>
                     <span className="act-txt">
                       <span className="act-top"><b>{a.name}</b>{col && <em className="act-col"><i className="cdot" style={{ background: col.color || 'var(--honey)' }} />{col.name}</em>}</span>
-                      <span className="act-state">{t(n.kind === 'error' ? 'attn.row.error' : 'attn.row.done', { when: ago(n.at) })}</span>
+                      <span className="act-state">{t(n.kind === 'error' ? 'attn.row.error' : n.ask ? 'attn.row.asks' : 'attn.row.done', { when: ago(n.at) })}</span>
                       {n.snippet && <span className="act-snip">{n.snippet}</span>}
                     </span>
                   </Link>

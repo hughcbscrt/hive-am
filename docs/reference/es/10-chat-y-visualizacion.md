@@ -26,7 +26,8 @@ Lista lateral agrupada por colonia (en el orden de las colonias y luego "Sin col
 
 | Elemento | Origen |
 |---|---|
-| Avatar hexagonal con punto pulsante si trabaja (rojo si hay error) | `status` |
+| Avatar hexagonal con su punto de estado: disco que pulsa si trabaja, rombo si hay error, anillo si terminó sin leer, anillo relleno de honey si parece preguntarte algo (`dotState`) | `status`, el aviso sin leer |
+| Estrella en la esquina superior derecha, al pasar el cursor o enfocar (siempre visible si está fijado): fija o quita de los fijados al agente (`PinButton`, `aria-pressed`; `aria-disabled` con el tooltip `pin.full` si ya hay 9 fijados). Es hermana del enlace de la fila, con posición absoluta, así que la fila conserva su alto | `hive-am.pinned` |
 | Nombre y etiqueta *Orchestrator* | `name`, `role` |
 | Subtítulo | Si está en un turno: **actividad en vivo** (p. ej. "Running Shell ls -la", "Thinking…", "Writing a reply…", con prefijo "Delegated task ·" si es una delegación). Si no: su descripción, "Needs attention" si hay error, o "No description yet". |
 | Línea inferior | Proveedor · modelo, y "hace cuánto" (o "N queued") |

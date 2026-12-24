@@ -26,7 +26,8 @@ Side list grouped by colony (in the order of the colonies, then "No colony"; emp
 
 | Element | Source |
 |---|---|
-| Hexagonal avatar with a pulsing dot if working (red if error) | `status` |
+| Hexagonal avatar with its state dot: pulsing disc if working, diamond if error, ring if finished unread, honey-filled ring if it seems to ask you something (`dotState`) | `status`, the unread notice |
+| Star at the top right corner, on hover or focus (always visible when pinned): pins or unpins the agent (`PinButton`, `aria-pressed`; `aria-disabled` with the `pin.full` tooltip when 9 others are pinned). A sibling of the row's link, absolutely placed, so the row keeps its height | `hive-am.pinned` |
 | Name and *Orchestrator* label | `name`, `role` |
 | Subtitle | If in a turn: **live activity** (e.g. "Running Shell ls -la", "Thinking…", "Writing a reply…", prefixed "Delegated task ·" if it is a delegation). Otherwise: its description, "Needs attention" if there is an error, or "No description yet". |
 | Bottom line | Provider · model, and "how long ago" (or "N queued") |

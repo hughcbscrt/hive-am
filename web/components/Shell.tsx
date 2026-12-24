@@ -13,9 +13,9 @@ import { sectionById, type SectionId } from '@/lib/sections';
 import { ShellCommandsContext, useShellCommands, type ShellCommands } from '@/lib/shellCommands';
 import { HiveProvider, useHiveData } from '@/lib/store';
 import { AttentionProvider, useActivityPanel, useAttention } from '@/lib/attention';
-import { badgeOf } from '@/lib/attentionRules';
+import { badgeOf, nextNeeding } from '@/lib/attentionRules';
 import { I18nProvider, LOCALES, useI18n } from '@/lib/i18n';
-import { Toaster } from './ui';
+import { Toaster, useToast } from './ui';
 import { Tooltips } from './Tooltips';
 import { DockProvider, useDock } from '@/lib/dock';
 import { TerminalDock } from './dock/TerminalDock';
@@ -135,15 +135,23 @@ function ActivityButton({ collapsed }: { collapsed: boolean }) {
 function Commands({ palette, setPalette, sheet, setSheet, collapsed, onToggleRail, mac }: { palette: boolean; setPalette: (v: boolean) => void; sheet: boolean; setSheet: (v: boolean) => void; collapsed: boolean; onToggleRail: () => void; mac: boolean }) {
   const { t } = useI18n();
   const router = useRouter();
-  const { latest, announce } = useAttention();
+  const path = usePathname();
+  const toast = useToast();
+  const { needing, announce } = useAttention();
+  // The next agent that needs you after the one on screen; with nobody, said aloud and as a toast.
+  const jumpNeeding = () => {
+    const next = nextNeeding(needing, /^\/agents\/([^/]+)/.exec(path ?? '')?.[1] ?? null);
+    if (next) return router.push(`/agents/${next}`);
+    announce(t('attn.noneNeeding')); toast(t('attn.noneNeeding'));
+  };
   useHotkeys({
     palette: () => setPalette(!palette),
     help: () => setSheet(true),
     rail: onToggleRail,
-    unread: () => (latest ? router.push(`/agents/${latest}`) : announce(t('attn.noUnread'))),
+    unread: jumpNeeding,
   }, palette, mac);
   return (<>
-    {palette && <CommandPalette onClose={() => setPalette(false)} collapsed={collapsed} mac={mac} onToggleRail={onToggleRail} onShortcuts={() => setSheet(true)} />}
+    {palette && <CommandPalette onClose={() => setPalette(false)} collapsed={collapsed} mac={mac} onToggleRail={onToggleRail} onShortcuts={() => setSheet(true)} onJumpNeeding={jumpNeeding} />}
     {sheet && <ShortcutsSheet onClose={() => setSheet(false)} mac={mac} />}
   </>);
 }

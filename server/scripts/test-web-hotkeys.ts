@@ -1,7 +1,7 @@
 // When the web's global shortcuts fire (web/lib/hotkeyRules.ts): Mod K / B / . and `?`, on Linux and on a Mac. No model, no browser.
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-hotkeys.ts
 import './_guard.js';
-import { isMacPlatform, keysText, matchHotkey, type KeyEnv, type KeyInfo } from '../../web/lib/hotkeyRules.ts';
+import { HOTKEYS, isMacPlatform, keysText, matchHotkey, type KeyEnv, type KeyInfo } from '../../web/lib/hotkeyRules.ts';
 let fail = 0;
 const eq = (name: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); if (!ok) fail++; };
 
@@ -80,4 +80,9 @@ eq('platform: Win32 is not', isMacPlatform('Win32'), false);
 eq('platform: unknown is not', isMacPlatform(undefined), false);
 eq('label: Ctrl K', keysText(['Mod', 'K'], false), 'Ctrl K');
 eq('label: ⌘ K', keysText(['Mod', 'K'], true), '⌘ K');
+// the sheet's list
+const def = (id: string) => HOTKEYS.find((h) => h.id === id);
+eq('HOTKEYS: Mod . keeps the id unread and says "the next agent that needs you"', [def('unread')?.keys, def('unread')?.label], [['Mod', '.'], 'keys.needing']);
+eq('HOTKEYS: a row explains 1 to 9 in the palette', [def('pinned')?.keys, def('pinned')?.label], [['1-9'], 'keys.pinned']);
+eq('digits are never a global shortcut', ['1', '5', '9'].map((d) => [matchHotkey(key(d), env()), matchHotkey(ctrl(d), env()), matchHotkey(key(d), env({ layers: 1, paletteOpen: true, inField: true }))]), [[null, null, null], [null, null, null], [null, null, null]]);
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED'); process.exit(fail ? 1 : 0);

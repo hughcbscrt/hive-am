@@ -4,8 +4,8 @@ import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { useHiveData } from '@/lib/store';
 import { useActivityPanel, useAttention } from '@/lib/attention';
-import { dotState } from '@/lib/attentionRules';
-import { paletteSections, type GoTo, type PaletteAction, type PaletteItem, type PaletteSection } from '@/lib/paletteRules';
+import { attentionKind, dotState, reasonOf } from '@/lib/attentionRules';
+import { paletteSections, pinnedDigit, type GoTo, type PaletteAction, type PaletteItem, type PaletteSection } from '@/lib/paletteRules';
 import { HOTKEYS, keysText } from '@/lib/hotkeyRules';
 import { usePersistentState } from '@/lib/hooks/usePersistentState';
 import { LAST_CHAT, chatHref } from '@/lib/lastChat';
@@ -15,22 +15,26 @@ import { useDock } from '@/lib/dock';
 import { useI18n } from '@/lib/i18n';
 import { PROVIDERS, ago } from '@/lib/meta';
 import type { MessageKey } from '@/lib/i18n';
+import type { Notice } from '@/lib/attentionRules';
+import type { Agent } from '@/lib/types';
 import { Banner, Dialog, Hex, useCombobox } from './ui';
 import { StatePip } from './agents/StatePip';
 import { SECTION_ICON } from './sectionIcons';
 
-const SECTION_LABEL: Record<PaletteSection['id'], MessageKey> = { unread: 'attn.unread.head', more: 'cmd.group.more', agents: 'nav.agents', screens: 'cmd.group.screens', actions: 'cmd.group.actions' };
-const ACTION_KEYS: Record<string, string> = { jumpUnread: 'unread', rail: 'rail', terminal: 'terminal', shortcuts: 'help' };
+const SECTION_LABEL: Record<PaletteSection['id'], MessageKey> = {
+  pinned: 'cmd.group.pinned', unread: 'attn.unread.head', recent: 'cmd.group.recent', more: 'cmd.group.more', agents: 'nav.agents', screens: 'cmd.group.screens', actions: 'cmd.group.actions',
+};
+const ACTION_KEYS: Record<string, string> = { jumpNeeding: 'unread', rail: 'rail', terminal: 'terminal', shortcuts: 'help' };
 
 /**
  * Ctrl/⌘ K: jump to an agent, a screen or an action from anywhere. A Dialog (focus trap, Escape, focus back to the opener)
  * with a combobox: the field keeps the focus and the highlighted option is announced. What it lists: lib/paletteRules.ts.
  */
-export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortcuts }: { onClose: () => void; collapsed: boolean; mac: boolean; onToggleRail: () => void; onShortcuts: () => void }) {
+export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortcuts, onJumpNeeding }: { onClose: () => void; collapsed: boolean; mac: boolean; onToggleRail: () => void; onShortcuts: () => void; onJumpNeeding: () => void }) {
   const { t, locale, setLocale } = useI18n();
   const router = useRouter();
   const { agents, colonies, ready, error, retry } = useHiveData();
-  const { unread, latest, markAll } = useAttention();
+  const { unread, needing, pinned, recent, markAll } = useAttention();
   const { openActivity } = useActivityPanel();
   const dock = useDock();
   const [lastChat] = usePersistentState<string>(LAST_CHAT, '');
@@ -40,13 +44,15 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
 
   const goTo: GoTo[] = SECTIONS.map((s) => ({ id: s.id, label: t(s.labelKey), href: s.id === 'chat' ? chatHref(agents, lastChat) : s.href, keywords: s.keywords, more: s.more }));
   const actions: PaletteAction[] = [
-    { id: 'activity', label: t('cmd.act.activity') }, { id: 'jumpUnread', label: t('cmd.act.jumpUnread'), needsUnread: true },
+    { id: 'activity', label: t('cmd.act.activity') }, { id: 'jumpNeeding', label: t('cmd.act.jumpNeeding'), needsNeeding: true },
     { id: 'markAll', label: t('attn.markAll'), needsUnread: true }, { id: 'rail', label: collapsed ? t('nav.expand') : t('nav.collapse') },
     { id: 'theme', label: t('nav.switchTheme') }, { id: 'language', label: t('cmd.act.language') },
     { id: 'terminal', label: t('keys.terminal') }, { id: 'shortcuts', label: t('cmd.act.shortcuts') },
   ];
   const providerNames = useMemo(() => Object.fromEntries(Object.entries(PROVIDERS).map(([k, v]) => [k, v.label])), []);
-  const { sections, items, more } = paletteSections({ query, ready, agents, colonies, unread, lastChat, goTo, actions, providerNames });
+  const { sections, items, more } = paletteSections({ query, ready, agents, colonies, unread, lastChat, pinned, recent, anyNeeding: needing.length > 0, goTo, actions, providerNames });
+  // The digits follow the Pinned rows on screen (deleted agents are already out of them).
+  const pinRows = sections.find((s) => s.id === 'pinned')?.items.map((i) => (i.kind === 'pinned' ? i.agent.id : '')) ?? [];
   const cur = items.length ? Math.min(active, items.length - 1) : -1;
   const combo = useCombobox(true, cur, items.length);
   useEffect(() => setActive(0), [query]);
@@ -55,11 +61,11 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
 
   const run = (item: PaletteItem) => {
     onClose();
-    if (item.kind === 'unread' || item.kind === 'agent') return router.push(`/agents/${item.agent.id}`);
+    if (item.kind !== 'screen' && item.kind !== 'action') return router.push(`/agents/${item.agent.id}`);
     if (item.kind === 'screen') return router.push(item.goTo.href);
     switch (item.action.id) {
       case 'activity': return openActivity();
-      case 'jumpUnread': return latest ? router.push(`/agents/${latest}`) : undefined;
+      case 'jumpNeeding': return onJumpNeeding();
       case 'markAll': return markAll();
       case 'rail': return onToggleRail();
       case 'theme': return flipTheme();
@@ -72,6 +78,9 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
     if (e.nativeEvent.isComposing) return;
     // The field is an open combobox, which the Dialog leaves Escape to: it closes the palette here.
     if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
+    // 1 to 9 with the field empty open that pinned agent; otherwise the digit is typed.
+    const pin = pinnedDigit(e.key, e, e.nativeEvent.isComposing, query, pinRows);
+    if (pin) { e.preventDefault(); onClose(); router.push(`/agents/${pin}`); return; }
     if (!items.length) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((cur + 1) % items.length); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((cur - 1 + items.length) % items.length); }
@@ -81,14 +90,19 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
   };
 
   const colonyName = (id: string | null) => (id ? colonies.find((c) => c.id === id)?.name : undefined);
-  const stateText = (s: ReturnType<typeof dotState>) => (s === 'running' ? t('status.running') : s === 'err' ? t('status.error') : s === 'unread' ? t('attn.state.done') : '');
+  const stateText = (a: Pick<Agent, 'id' | 'status'>) => {
+    const kind = attentionKind(a.status, unread[a.id]);
+    return a.status === 'running' ? t('status.running') : kind ? t(reasonOf(kind)) : '';
+  };
+  const noticeText = (n: Notice) => t(n.kind === 'error' ? 'attn.row.error' : n.ask ? 'attn.row.asks' : 'attn.row.done', { when: ago(n.at) });
   const row = (item: PaletteItem) => {
-    if (item.kind === 'unread' || item.kind === 'agent') {
+    if (item.kind !== 'screen' && item.kind !== 'action') {
       const a = item.agent, state = dotState(a.status, unread[a.id]), col = colonyName(a.colony_id);
       return (<>
         <span className="sw-av"><Hex agent={a} /><StatePip state={state} /></span>
         <span className="cmdk-txt"><b>{a.name}</b>{col && <small>{col}</small>}</span>
-        <span className="cmdk-meta">{item.kind === 'unread' ? t(item.notice.kind === 'error' ? 'attn.row.error' : 'attn.row.done', { when: ago(item.notice.at) }) : stateText(state)}</span>
+        <span className="cmdk-meta">{item.kind === 'unread' ? noticeText(item.notice) : stateText(a)}</span>
+        {item.kind === 'pinned' && <kbd className="cmdk-key" aria-hidden>{item.digit}</kbd>}
       </>);
     }
     if (item.kind === 'screen') {
@@ -121,7 +135,7 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
             {s.items.map((item) => {
               const i = ++index;
               return (
-                <div key={item.key} {...combo.optionProps(i)} className="cmdk-opt" onMouseMove={() => i !== cur && setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => run(item)}>{row(item)}</div>
+                <div key={item.key} {...combo.optionProps(i)} {...(item.kind === 'pinned' ? { 'aria-keyshortcuts': String(item.digit) } : {})} className="cmdk-opt" onMouseMove={() => i !== cur && setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => run(item)}>{row(item)}</div>
               );
             })}
             {s.id === 'agents' && more && <p className="cmdk-more">{t('cmd.more')}</p>}
@@ -129,7 +143,7 @@ export function CommandPalette({ onClose, collapsed, mac, onToggleRail, onShortc
         ))}
         {!items.length && <p className="cmdk-empty">{t('cmd.empty', { query })}</p>}
       </div>
-      <div className="cmdk-foot" aria-hidden>{t('cmd.hint')}</div>
+      <div className="cmdk-foot" aria-hidden>{t('cmd.hint')} · {t('cmd.hint.digits')}</div>
       <div className="sr-only" aria-live="polite">{query.trim() ? t('cmd.results', { count: items.length }) : ''}</div>
     </Dialog>
   );

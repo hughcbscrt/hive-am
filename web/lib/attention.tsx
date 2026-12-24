@@ -5,27 +5,32 @@ import { readStored, writeStored } from './hooks/usePersistentState';
 import { useHiveActions, useHiveSelector } from './store';
 import { useI18n } from './i18n';
 import {
-  NOTIFY_KEY, UNREAD_KEY, addNotice, markAll as clearAll, markRead as dropOne, orderedNotices, pruneUnread, shouldPrune, shouldRecord, tabTitle,
-  type Notice, type Unread,
+  DISMISSED_KEY, NOTIFY_KEY, UNREAD_KEY, addNotice, markAll as clearAll, markRead as dropOne, needing as needingOf, parseUnread, pruneUnread, shouldPrune, shouldRecord, tabTitle,
+  type Dismissed, type Needing, type Unread,
 } from './attentionRules';
+import { MAX_PINNED, MAX_RECENT, PINNED_KEY, RECENT_KEY, parseIds, pruneIds, pushRecent, togglePin as flipPin } from './pinRules';
 
 /*
  * Unread notices: what finished while you were looking elsewhere. Kept per agent in this browser (`hive-am.unread`), shared
  * between tabs through the `storage` event. It reads the store with narrow selectors only (never `live`), so a streamed token
- * re-renders nothing here. Rules in lib/attentionRules.ts.
+ * re-renders nothing here. Rules in lib/attentionRules.ts. It also keeps the pinned and recent agents (lib/pinRules.ts), which
+ * the side list, the chat header and the palette share.
  */
 
 export type NotifyState = 'unsupported' | 'default' | 'granted' | 'denied';
 interface AttnCtx {
   unread: Unread;
-  /** Id of the agent with the most recent notice, or null. */
-  latest: string | null;
+  /** The agents that need you, the most urgent first (`needing` in lib/attentionRules.ts): what `Ctrl/⌘ .` walks. */
+  needing: Needing[];
   markRead: (id: string) => void;
   markAll: () => void;
   /** Browser notifications: the saved choice and what the browser allows. */
   notify: boolean; notifyState: NotifyState; setNotify: (on: boolean) => Promise<void>;
   /** Says something through the polite live region (at most one message every 2 s). */
   announce: (text: string) => void;
+  /** Pinned agent ids (at most 9, the position is the key in the palette) and the last chats opened, the newest first. */
+  pinned: string[]; togglePin: (id: string) => void;
+  recent: string[]; visit: (id: string) => void;
 }
 interface PanelCtx { open: boolean; openActivity: () => void; closeActivity: () => void; toggleActivity: () => void }
 const A = createContext<AttnCtx | null>(null);
@@ -37,15 +42,27 @@ export const useActivityPanel = (): PanelCtx => { const c = useContext(P); if (!
 const ANNOUNCE_GAP = 2000;
 const viewedAgent = (path: string | null) => /^\/agents\/([^/]+)/.exec(path ?? '')?.[1] ?? null;
 
-/** Whatever is stored, keep only well-formed notices (an old or hand-edited value must not break the rail). */
-function readUnread(): Unread {
-  const raw = readStored<unknown>(UNREAD_KEY, {});
+const readUnread = (): Unread => parseUnread(readStored<unknown>(UNREAD_KEY, {}));
+/** Dismissed agents (written by the Board): only ids with a number. */
+function readDismissed(): Dismissed {
+  const raw = readStored<unknown>(DISMISSED_KEY, {});
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out: Unread = {};
-  for (const [id, n] of Object.entries(raw as Record<string, Partial<Notice>>)) {
-    if (n && (n.kind === 'done' || n.kind === 'error') && typeof n.at === 'number') out[id] = { kind: n.kind, at: n.at, snippet: typeof n.snippet === 'string' ? n.snippet : '' };
-  }
-  return out;
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'number')) as Dismissed;
+}
+const readPinned = () => parseIds(readStored<unknown>(PINNED_KEY, []), MAX_PINNED);
+const readRecent = () => parseIds(readStored<unknown>(RECENT_KEY, []), MAX_RECENT);
+
+/** A list of ids kept in localStorage: the state, a ref with the current value and a setter that saves only real changes. */
+function useStoredIds(key: string) {
+  const [ids, setIds] = useState<string[]>([]);
+  const cur = useRef<string[]>([]);
+  const update = useCallback((fn: (v: string[]) => string[]) => {
+    const next = fn(cur.current);
+    if (next === cur.current) return;
+    cur.current = next; setIds(next); writeStored(key, next);
+  }, [key]);
+  const load = useCallback((v: string[]) => { cur.current = v; setIds(v); }, []);
+  return { ids, update, load };
 }
 
 function notifyState(): NotifyState {
@@ -64,6 +81,9 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState<Unread>({});
   const cur = useRef<Unread>({});
   const [loaded, setLoaded] = useState(false);
+  const [dismissed, setDismissed] = useState<Dismissed>({});
+  const pins = useStoredIds(PINNED_KEY), recents = useStoredIds(RECENT_KEY);
+  const { load: loadPins, update: updatePins } = pins, { load: loadRecent, update: updateRecent } = recents;
   const [notifyOn, setNotifyOn] = useState(false);
   const [perm, setPerm] = useState<NotifyState>('unsupported');
   const update = useCallback((fn: (u: Unread) => Unread) => {
@@ -75,15 +95,19 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
   // Stored values only after mounting, so the first render matches the server's.
   useLayoutEffect(() => {
     cur.current = readUnread(); setUnread(cur.current);
+    setDismissed(readDismissed()); loadPins(readPinned()); loadRecent(readRecent());
     setNotifyOn(readStored<boolean>(NOTIFY_KEY, false) === true); setPerm(notifyState());
     setLoaded(true);
     const onStorage = (e: StorageEvent) => {
       if (e.key === UNREAD_KEY || e.key === null) { cur.current = readUnread(); setUnread(cur.current); }
+      if (e.key === DISMISSED_KEY || e.key === null) setDismissed(readDismissed());
+      if (e.key === PINNED_KEY || e.key === null) loadPins(readPinned());
+      if (e.key === RECENT_KEY || e.key === null) loadRecent(readRecent());
       if (e.key === NOTIFY_KEY || e.key === null) setNotifyOn(readStored<boolean>(NOTIFY_KEY, false) === true);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [loadPins, loadRecent]);
 
   // What "seen" means: the route is that agent's chat and the tab is visible. Kept in refs for the turn listener.
   const [visible, setVisible] = useState(true);
@@ -99,7 +123,15 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (loaded && visible && viewed && unread[viewed]) update((u) => dropOne(u, viewed)); }, [loaded, visible, viewed, unread, update]);
 
   // Prune once the agents are known (an empty list while loading would drop everything).
-  useEffect(() => { if (loaded && shouldPrune(ready)) update((u) => pruneUnread(u, new Set(agents.map((a) => a.id)))); }, [loaded, ready, agents, update]);
+  useEffect(() => {
+    if (!loaded || !shouldPrune(ready)) return;
+    const ids = new Set(agents.map((a) => a.id));
+    update((u) => pruneUnread(u, ids));
+    updatePins((p) => pruneIds(p, ids, ready)); updateRecent((r) => pruneIds(r, ids, ready));
+  }, [loaded, ready, agents, update, updatePins, updateRecent]);
+  const needing = useMemo(() => needingOf(agents, unread, dismissed), [agents, unread, dismissed]);
+  const togglePin = useCallback((id: string) => updatePins((p) => flipPin(p, id)), [updatePins]);
+  const visit = useCallback((id: string) => updateRecent((r) => pushRecent(r, id)), [updateRecent]);
 
   // The live region: a message replaces the pending one, and none is said sooner than 2 s after the previous.
   const [said, setSaid] = useState('');
@@ -134,7 +166,7 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
     if (visibleRef.current) announce(tr(end.kind === 'error' ? 'attn.announce.error' : 'attn.announce.done', { name }));
     if (notifyRef.current && (document.hidden || !document.hasFocus())) {
       try {
-        const n = new Notification(name, { body: [tr(end.kind === 'error' ? 'status.error' : 'attn.state.done'), end.snippet].filter(Boolean).join('\n'), tag: end.agentId, silent: true });
+        const n = new Notification(name, { body: [tr(end.kind === 'error' ? 'status.error' : end.ask ? 'attn.state.asks' : 'attn.state.done'), end.snippet].filter(Boolean).join('\n'), tag: end.agentId, silent: true });
         n.onclick = () => { window.focus(); router.push(`/agents/${end.agentId}`); n.close(); };
       } catch { /* a browser that only allows notifications from a service worker */ }
     }
@@ -154,10 +186,11 @@ export function AttentionProvider({ children }: { children: ReactNode }) {
   const panel = useMemo<PanelCtx>(() => ({ open, openActivity: () => setOpen(true), closeActivity: () => setOpen(false), toggleActivity: () => setOpen((o) => !o) }), [open]);
 
   const value = useMemo<AttnCtx>(() => ({
-    unread, latest: orderedNotices(unread)[0]?.id ?? null,
+    unread, needing,
     markRead: (id) => update((u) => dropOne(u, id)), markAll: () => update(clearAll),
     notify: notifyOn && perm === 'granted', notifyState: perm, setNotify, announce,
-  }), [unread, update, notifyOn, perm, setNotify, announce]);
+    pinned: pins.ids, togglePin, recent: recents.ids, visit,
+  }), [unread, needing, update, notifyOn, perm, setNotify, announce, pins.ids, togglePin, recents.ids, visit]);
 
   return (
     <A.Provider value={value}>

@@ -7,10 +7,13 @@ import type { Agent, Block, Dispatch } from './types';
  */
 
 export type NoticeKind = 'done' | 'error';
-/** What a finished turn leaves behind for an agent you were not looking at. One per agent: a newer one replaces it. */
-export interface Notice { kind: NoticeKind; at: number; snippet: string }
+/**
+ * What a finished turn leaves behind for an agent you were not looking at. One per agent: a newer one replaces it.
+ * `ask` (only on `done`, and only present when true) says the turn seems to end with a question for you (`askedQuestion`).
+ */
+export interface Notice { kind: NoticeKind; at: number; snippet: string; ask?: true }
 export type Unread = Record<string, Notice>;
-export interface TurnEnd { agentId: string; kind: NoticeKind; source: 'user' | 'dispatch'; at: number; snippet: string }
+export interface TurnEnd { agentId: string; kind: NoticeKind; source: 'user' | 'dispatch'; at: number; snippet: string; ask?: true }
 /** The part of a streamed turn these rules read (`LiveTurn` in lib/store.tsx fits it). */
 export interface TurnLike { source: 'user' | 'dispatch'; blocks: Block[]; error?: string }
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
@@ -38,6 +41,27 @@ export function snippetOf(blocks: Block[], error?: string): string {
   return '';
 }
 
+// Closing characters a question may carry after its `?`: brackets, quotes, Markdown emphasis and emoji.
+const TRAILING = /[\s)\]"'`“”‘’«»*_\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]+$/u;
+/** Lower case and letters only, with an `mcp__<server>__` prefix dropped (as components/chat/ToolCall.tsx reads tool names). */
+const toolName = (name: string): string => (/^mcp__.+?__(.+)$/.exec(name)?.[1] ?? name).toLowerCase().replace(/[^a-z]/g, '');
+
+/**
+ * Whether a turn seems to end by asking you something: its last block is an `AskUserQuestion` call, or the last paragraph
+ * of its last text block ends with a question mark. A guess (an "Anything else?" counts), so it is always worded "seems to".
+ */
+export function askedQuestion(blocks: Block[]): boolean {
+  const last = blocks[blocks.length - 1];
+  if (last?.type === 'tool' && toolName(last.name) === 'askuserquestion') return true;
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const b = blocks[i];
+    if (b.type !== 'text') continue;
+    const para = b.text.trim().split(/\n\s*\n/).pop() ?? '';
+    return /[?？]$/.test(para.replace(TRAILING, ''));
+  }
+  return false;
+}
+
 /**
  * A status change that ends a streamed turn (the same condition that bumps `finished` in the store), or null.
  * `silent` is the store's `clearLive`: dismissing an error banner is not the end of a turn.
@@ -45,13 +69,27 @@ export function snippetOf(blocks: Block[], error?: string): string {
 export function turnEnd(agentId: string, prev: TurnLike | undefined, status: Agent['status'], silent = false, now = Date.now()): TurnEnd | null {
   if (status === 'running' || !prev || silent) return null;
   const kind: NoticeKind = status === 'error' ? 'error' : 'done';
-  return { agentId, kind, source: prev.source, at: now, snippet: snippetOf(prev.blocks, kind === 'error' ? prev.error : undefined) };
+  const end: TurnEnd = { agentId, kind, source: prev.source, at: now, snippet: snippetOf(prev.blocks, kind === 'error' ? prev.error : undefined) };
+  if (kind === 'done' && askedQuestion(prev.blocks)) end.ask = true;
+  return end;
 }
 
 /** False when you are looking at the agent, and when a delegated turn ended well (its orchestrator tells you instead). */
 export const shouldRecord = (end: TurnEnd, seen: boolean): boolean => !seen && !(end.kind === 'done' && end.source === 'dispatch');
 
-export const addNotice = (unread: Unread, end: TurnEnd): Unread => ({ ...unread, [end.agentId]: { kind: end.kind, at: end.at, snippet: end.snippet } });
+export const addNotice = (unread: Unread, end: TurnEnd): Unread =>
+  ({ ...unread, [end.agentId]: { kind: end.kind, at: end.at, snippet: end.snippet, ...(end.ask === true && end.kind === 'done' ? { ask: true as const } : {}) } });
+
+/** Whatever was stored, only the well-formed notices (an old or hand-edited value must not break the rail). `ask` stays only when exactly true. */
+export function parseUnread(raw: unknown): Unread {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Unread = {};
+  for (const [id, n] of Object.entries(raw as Record<string, Partial<Notice> | null>)) {
+    if (!n || typeof n !== 'object' || (n.kind !== 'done' && n.kind !== 'error') || typeof n.at !== 'number') continue;
+    out[id] = { kind: n.kind, at: n.at, snippet: typeof n.snippet === 'string' ? n.snippet : '', ...(n.ask === true && n.kind === 'done' ? { ask: true as const } : {}) };
+  }
+  return out;
+}
 
 /** Pruning only runs once the agents loaded: before that the empty list would drop every notice. */
 export const shouldPrune = (ready: boolean): boolean => ready;
@@ -83,13 +121,56 @@ export function badgeOf(unread: Unread): { count: number; text: string; tone: 'e
 
 export const tabTitle = (count: number): string => (count > 0 ? `(${countText(count)}) hive-am` : 'hive-am');
 
-export type DotState = 'running' | 'err' | 'unread' | null;
-/** The dot on an agent's avatar: working beats needs attention, which beats finished unread. */
+export type DotState = 'running' | 'err' | 'ask' | 'unread' | null;
+/** The dot on an agent's avatar: working beats failed, which beats seems to ask you something, which beats finished unread. */
 export function dotState(status: Agent['status'], notice?: Notice): DotState {
   if (status === 'running') return 'running';
   if (status === 'error' || notice?.kind === 'error') return 'err';
-  if (notice?.kind === 'done' && status === 'idle') return 'unread';
+  if (notice?.kind === 'done' && status === 'idle') return notice.ask ? 'ask' : 'unread';
   return null;
+}
+
+/** Why an agent needs you, the most urgent first: it failed, it seems to ask you something, it finished unread. */
+export type AttentionKind = 'failed' | 'asks' | 'done';
+export const ATTENTION_ORDER: AttentionKind[] = ['failed', 'asks', 'done'];
+export const attentionRank = (kind: AttentionKind): number => ATTENTION_ORDER.indexOf(kind);
+/** The words of each reason (the same in the palette, the side list and the Activity panel). */
+const REASON: Record<AttentionKind, MessageKey> = { failed: 'attn.state.failed', asks: 'attn.state.asks', done: 'attn.state.doneUnread' };
+export const reasonOf = (kind: AttentionKind): MessageKey => REASON[kind];
+
+/** Why the agent needs you, or null when it does not (a running agent never does). Same priority as `dotState`. */
+export function attentionKind(status: Agent['status'], notice?: Notice): AttentionKind | null {
+  const d = dotState(status, notice);
+  return d === 'err' ? 'failed' : d === 'ask' ? 'asks' : d === 'unread' ? 'done' : null;
+}
+
+/** Agents hidden by hand while their error is old: id to the `updated_at` they had then (`hive-am.board.dismissed`). */
+export type Dismissed = Record<string, number>;
+export const DISMISSED_KEY = 'hive-am.board.dismissed';
+export interface Needing { id: string; kind: AttentionKind; at: number }
+
+/**
+ * The agents that need you: failed, then asks, then done; the most recent first inside each (the notice's time, or
+ * `updated_at` for an agent in error with no notice). An agent dismissed at its current `updated_at` is left out.
+ */
+export function needing(agents: Pick<Agent, 'id' | 'status' | 'updated_at'>[], unread: Unread, dismissed: Dismissed = {}): Needing[] {
+  const out: Needing[] = [];
+  for (const a of agents) {
+    const notice = unread[a.id], kind = attentionKind(a.status, notice);
+    if (!kind || dismissed[a.id] === a.updated_at) continue;
+    out.push({ id: a.id, kind, at: notice?.at ?? a.updated_at });
+  }
+  return out.sort((x, y) => attentionRank(x.kind) - attentionRank(y.kind) || y.at - x.at);
+}
+
+/**
+ * Where `Ctrl/⌘ .` goes: the entry after the agent you are on (wrapping around), the first one when you are on none of
+ * them, and null when there is nobody else. No hidden state: pressing it again moves on from where you landed.
+ */
+export function nextNeeding(list: { id: string }[], currentId: string | null): string | null {
+  const at = currentId ? list.findIndex((n) => n.id === currentId) : -1;
+  if (at < 0) return list[0]?.id ?? null;
+  return list.length > 1 ? list[(at + 1) % list.length].id : null;
 }
 
 /** Delegations an agent started that have not finished, the oldest first. */

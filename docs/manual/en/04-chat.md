@@ -8,12 +8,13 @@ When you open an agent you reach its screen: the conversation with it, a bar wit
 
 ## The header
 
-At the top you see the agent's name, role, provider, model and status (for example **Idle**). On the right there are four controls:
+At the top you see the agent's name, role, provider, model and status (for example **Idle**). On the right there are five controls:
 
 | Control | What it does |
 |---|---|
 | **New conversation** | Starts a new conversation with the agent (see below) |
 | **Chat** / **Changes** | Switches between the conversation and the git changes explorer for the agent's folder. **Changes** shows the number of modified files. See [Changes explorer](11-changes-explorer-git.md) |
+| Star | Pins or unpins the agent: pinned agents open with **1** to **9** from the command palette (up to 9; see [chapter 1](01-getting-started.md)) |
 | **Terminal** | Opens a terminal in the agent's folder. See [Terminals](12-terminals.md) |
 | **Settings** | Opens the agent's settings panel. See [Agents](03-agents.md) |
 
@@ -27,7 +28,8 @@ To the left of the conversation there is a list of all your agents, grouped by c
 - Use **Find an agent** to filter. While you search every group with a match is shown open; clearing the search brings back the groups you had folded.
 - Each agent shows its provider and how long ago it was active, always on one line (a long model name is cut), so every row has the same height and rows never move when an agent changes state.
 - The line under the name says what the agent is up to, in this order: the delegations it is waiting for ("Delegated to Reviewer: check the diff", with "(queued)" while the worker has not started; "Delegated 3 tasks: Reviewer, Tester, Docs" when there are several); what it is doing live (for example "Thinking…" or a tool in progress); "Finished: …" with the start of its reply when it finished while you were elsewhere; "Needs attention" after an error; otherwise its description.
-- The dot on the avatar is honey and pulsing while the agent works, red when it needs attention and green when it finished and you have not seen it yet (see **Activity** in [chapter 1](01-getting-started.md)). Screen readers hear the state too. A colony heading shows a small pill with a dot and the number of agents with something unread (red if one of them failed), folded or not.
+- The dot on the avatar has a shape for each state: a pulsing honey disc while the agent works, a red diamond when it needs attention, a hollow green ring when it finished and you have not seen it yet, and that ring filled with honey when its reply seems to ask you something (see **Activity** in [chapter 1](01-getting-started.md)). Screen readers hear the state too.
+- Hovering or focusing a row shows a star at its top right corner that pins or unpins the agent (a pinned agent keeps its star visible). The row does not change height. A colony heading shows a small pill with a dot and the number of agents with something unread (red if one of them failed), folded or not.
 - The button in the list header collapses it to a narrow column with just the initials. It stays grouped by colony: each group starts with a short heading (the colony's initials, in its color, and how many agents it has; the full name on hover; a green or red dot when one of its agents has something unread) that folds or unfolds it the same way, and what you fold there is folded in the full list too. Your choice is remembered.
 
 ## Send messages
