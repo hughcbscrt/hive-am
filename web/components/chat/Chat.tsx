@@ -2,14 +2,17 @@
 import { Fragment, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowDown, ArrowUp, Brain, ChevronRight, Paperclip, Square, X, Waypoints, Coins, Layers, Timer, Hammer } from 'lucide-react';
-import { api } from '@/lib/api';
+import { ArrowDown, ArrowUp, Brain, ChevronRight, LoaderCircle, Paperclip, Square, X, Waypoints, Coins, Layers, Timer, Hammer, Zap } from 'lucide-react';
+import { ApiError, api } from '@/lib/api';
 import { useFinished, useHiveActions, useHiveData, useLive, type LiveTurn } from '@/lib/store';
 import { usePersistentState } from '@/lib/hooks/usePersistentState';
 import { setChatView, useChatView } from '@/lib/chat/chatPrefs';
 import { splitRuns } from '@/lib/chat/pills';
 import { planOf, type Plan } from '@/lib/chat/plan';
 import { meterLevel, type MeterLevel } from '@/lib/chat/contextMeter';
+import { sendNowState } from '@/lib/chat/sendNow';
+import { servedBy, tasksPlacement } from '@/lib/chat/tasks';
+import { useIsMac } from '@/lib/hotkeys';
 import { useContextUsage } from '@/lib/hooks/useContextUsage';
 import { ago } from '@/lib/meta';
 import type { Agent, Block, ChatMessage } from '@/lib/types';
@@ -194,11 +197,14 @@ interface Pic { id: string; name: string; data: string; type: string; size: numb
 const MAX_FILES = 5, MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Owns the draft text, so each keystroke re-renders only this small box. */
-const Composer = memo(function Composer({ agentId, name, running, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools, dense, inputRef, onLeave, ctxPct, ctxUsed, ctxWindow, autocompact }: {
+const Composer = memo(function Composer({ agentId, name, running, liveSource, queued, readOnly, onSend, onStop, toolsOpen, onToggleTools, dense, inputRef, onLeave, ctxPct, ctxUsed, ctxWindow, autocompact }: {
   agentId: string; name: string; running: boolean; queued: number; readOnly: boolean;
+  /** Who the live turn is for: a delegated one (`dispatch`) cannot be interrupted. */
+  liveSource?: 'user' | 'dispatch';
   /** The context meter's numbers (primitives, so the stream does not re-render this box); `ctxPct` null draws no meter. */
   ctxPct: number | null; ctxUsed: number; ctxWindow: number | null; autocompact?: string;
-  onSend: (prompt: string, files?: { name: string; data: string; type: string }[]) => Promise<boolean>; onStop: () => void; toolsOpen: boolean | null; onToggleTools: () => void;
+  /** `now`: interrupt the live turn and go ahead of the queue. */
+  onSend: (prompt: string, files?: { name: string; data: string; type: string }[], now?: boolean) => Promise<boolean>; onStop: () => void; toolsOpen: boolean | null; onToggleTools: () => void;
   /** A panel of the split view: the short hint, and Escape leaves the field for the thread (`onLeave`). */
   dense?: boolean; inputRef: MutableRefObject<HTMLTextAreaElement | null>; onLeave?: () => void;
 }) {
@@ -226,12 +232,25 @@ const Composer = memo(function Composer({ agentId, name, running, queued, readOn
     if (!files.length || e.clipboardData.getData('text/plain').trim()) return;   // text in the clipboard pastes as text
     e.preventDefault(); void addFiles(files);
   };
-  const send = async () => {
+  const mac = useIsMac();
+  const [sendingNow, setSendingNow] = useState(false);
+  const nowState = sendNowState({ running, source: liveSource, hasInput: !!text.trim() || images.length > 0, readOnly });
+  const send = async (now = false) => {
     const prompt = text.trim(); if (!prompt && !images.length) return;
     const sending = images;
     setText(''); setImages([]); requestAnimationFrame(grow);
-    if (!(await onSend(prompt, sending.map(({ name, data, type }) => ({ name, data, type }))))) { setText(prompt); setImages(sending); requestAnimationFrame(grow); }
+    if (now) setSendingNow(true);
+    const ok = await onSend(prompt, sending.map(({ name, data, type }) => ({ name, data, type })), now);
+    if (now) setSendingNow(false);
+    if (!ok) { setText(prompt); setImages(sending); requestAnimationFrame(grow); }
   };
+  // The button and Ctrl/⌘+Shift+Enter do the same: interrupt when allowed, say why not on a delegated turn, a normal send with the agent idle.
+  const sendNow = () => {
+    if (sendingNow) return;
+    if (nowState === 'blocked') { toast(t('chat.sendNowBlocked'), 'err'); return; }
+    void send(nowState === 'enabled');
+  };
+  const nowTip = nowState === 'blocked' ? t('chat.sendNowBlocked') : `${t('chat.sendNowTip')} (${mac ? '⌘' : 'Ctrl'}+Shift+Enter)`;
   return (
     <div className="composer">
       {readOnly ? (
@@ -250,10 +269,18 @@ const Composer = memo(function Composer({ agentId, name, running, queued, readOn
             onChange={(e) => { setText(e.target.value); grow(); }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); }
+              // Before the plain Shift+Enter (a new line): with Ctrl or ⌘ it interrupts and sends.
+              if (e.key === 'Enter' && e.shiftKey && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendNow(); }
+              else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); }
               else if (e.key === 'Escape' && onLeave) { e.preventDefault(); onLeave(); }
             }} />
           {running && <button className="btn" onClick={onStop} aria-label={t('chat.stop')}><Square size={14} fill="currentColor" />{t('chat.stop')}</button>}
+          {(nowState !== 'hidden' || sendingNow) && (
+            <button type="button" className={`btn send-now${dense ? ' icon' : ''}`} onClick={sendNow} aria-disabled={nowState === 'blocked' || sendingNow} aria-busy={sendingNow || undefined}
+              aria-label={dense ? t('chat.sendNow') : undefined} title={nowTip}>
+              {sendingNow ? <LoaderCircle size={14} className="spin" aria-hidden /> : <Zap size={14} aria-hidden />}{!dense && t('chat.sendNow')}
+            </button>
+          )}
           <button className="btn primary icon" onClick={() => void send()} disabled={!text.trim() && !images.length} aria-label={t('chat.send')}><ArrowUp size={18} /></button>
         </div>
       )}
@@ -278,7 +305,7 @@ export interface ChatApi { send: (prompt: string, opts?: { quiet?: boolean }) =>
  */
 export function Chat({ agent, sessionOverride, apiRef, dense = false, announce = true }: { agent: Agent; sessionOverride?: string | null; apiRef?: MutableRefObject<ChatApi | null>; dense?: boolean; announce?: boolean }) {
   const { t } = useI18n();
-  const { agents } = useHiveData(); // not `live`: the stream must not re-render this through the app-wide context
+  const { agents, dispatches } = useHiveData(); // not `live`: the stream must not re-render this through the app-wide context
   const { clearLive } = useHiveActions();
   const toast = useToast();
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
@@ -351,23 +378,26 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
   }, [loaded, agent.id, sync]);
 
   // `quiet`: the caller shows the failure itself (the diff comments bar), so no toast on top of it.
-  const submit = useCallback(async (prompt: string, files: { name: string; data: string; type: string }[] = [], quiet = false): Promise<SendResult> => {
+  // `now`: the message interrupts the live turn and goes ahead of the queue, so its waiting bubble goes first too.
+  const submit = useCallback(async (prompt: string, files: { name: string; data: string; type: string }[] = [], quiet = false, now = false): Promise<SendResult> => {
     if (readOnly) return { ok: false, error: t('chat.sendFailed') };
-    setOutbox((o) => [...o, prompt]); toBottom();
+    const mine = (o: string[]) => (now ? o.indexOf(prompt) : o.lastIndexOf(prompt));
+    setOutbox((o) => (now ? [prompt, ...o] : [...o, prompt])); toBottom();
     try {
-      const r = await api.post<{ prompt?: string }>(`/agents/${agent.id}/messages`, { prompt, ...(files.length ? { files } : {}) });
+      const r = await api.post<{ prompt?: string; interrupted?: boolean }>(`/agents/${agent.id}/messages`, { prompt, ...(files.length ? { files } : {}), ...(now ? { priority: 'now' } : {}) });
       // With pictures the server adds a note with where it saved them: the waiting bubble shows the message as the agent got it.
-      if (r.prompt && r.prompt !== prompt) setOutbox((o) => { const i = o.lastIndexOf(prompt); return i < 0 ? o : o.map((x, j) => (j === i ? r.prompt! : x)); });
+      if (r.prompt && r.prompt !== prompt) setOutbox((o) => { const i = mine(o); return i < 0 ? o : o.map((x, j) => (j === i ? r.prompt! : x)); });
+      if (now && r.interrupted) toast(t('chat.sendNowDone'));
       return { ok: true };
     }
     catch (e) {
-      setOutbox((o) => { const i = o.lastIndexOf(prompt); return i < 0 ? o : o.filter((_, j) => j !== i); });
-      const error = e instanceof Error ? e.message : t('chat.sendFailed');
+      setOutbox((o) => { const i = mine(o); return i < 0 ? o : o.filter((_, j) => j !== i); });
+      const error = e instanceof ApiError && e.status === 409 ? t('chat.sendNowBlocked') : e instanceof Error ? e.message : t('chat.sendFailed');
       if (!quiet) toast(error, 'err');
       return { ok: false, error };
     }
   }, [agent.id, readOnly, toast, t, toBottom]);
-  const send = useCallback(async (prompt: string, files?: { name: string; data: string; type: string }[]) => (await submit(prompt, files)).ok, [submit]);
+  const send = useCallback(async (prompt: string, files?: { name: string; data: string; type: string }[], now = false) => (await submit(prompt, files, false, now)).ok, [submit]);
   useEffect(() => {
     if (!apiRef) return;
     apiRef.current = { send: (prompt, opts) => submit(prompt, [], !!opts?.quiet) };
@@ -404,13 +434,28 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
     }
   }, [ctxLevel, agent.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The tasks go to a column at the right when the chat's own area is wide enough (the window does not say: the side bars and the
+  // split view take part of it). The column sits inside the measured area, so showing it never changes the decision. A hidden
+  // chat (the Changes tab) measures 0 and keeps the last placement.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<'side' | 'band'>('band');
+  useLayoutEffect(() => {
+    const el = bodyRef.current; if (!el) return;
+    const measure = () => { const w = el.getBoundingClientRect().width; if (w > 0) setPlacement(tasksPlacement(w, dense)); };
+    const ro = new ResizeObserver(measure); ro.observe(el); measure();
+    return () => ro.disconnect();
+  }, [dense]);
+  const side = placement === 'side';
+
   // The running turn already shows its own prompt; the rest of the outbox waits its turn and is shown as queued.
   const waiting = outbox.filter((p, i) => !(turn && i === outbox.findIndex((x) => x.trim() === turn.prompt.trim())));
   const isEmpty = loaded && !msgs.length && !turn && !outbox.length;
 
+  // The thread and the composer keep their place in the tree whichever way the tasks go, so the draft and the focus survive a resize.
   return (
-    <>
-      {!readOnly && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} />}
+    <div className="chat-body" ref={bodyRef}>
+      <div className="chat-main">
+      {!readOnly && !side && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} />}
       <ToolsOpen.Provider value={toolsOpen}>
       <div className="thread-wrap">
       {/* A log, announced politely only between turns: while a reply streams it is aria-live off (a token-by-token read-out is unusable); the status line below says when it starts and ends. */}
@@ -438,7 +483,7 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
             <>
               {turn.source === 'dispatch' ? (
                 <div className="delegation-card">
-                  <div className="head"><Waypoints size={14} />{t('chat.delegatedFrom', { name: agents.find((a) => a.id === turn.from)?.name ?? t('chat.anOrchestrator') })}</div>
+                  <div className="head"><Waypoints size={14} />{t('chat.delegatedFrom', { name: agents.find((a) => a.id === servedBy(dispatches, agent.id, turn.from))?.name ?? t('chat.anOrchestrator') })}</div>
                   <p>{turn.prompt}</p>
                   <span className="hint">{t('chat.delegatedNote')}</span>
                 </div>
@@ -465,9 +510,11 @@ export function Chat({ agent, sessionOverride, apiRef, dense = false, announce =
       </div>
       </ToolsOpen.Provider>
       {announce && <span className="chat-sr" role="status">{ctxAlert || (turn ? t('fa.chat.working', { name: agent.name }) : fin ? t('fa.chat.done', { name: agent.name }) : '')}</span>}
-      <Composer agentId={agent.id} name={agent.name} running={running} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools}
+      <Composer agentId={agent.id} name={agent.name} running={running} liveSource={turn && !turn.error ? turn.source : undefined} queued={agent.queued ?? 0} readOnly={readOnly} onSend={send} onStop={stop} toolsOpen={toolsOpen} onToggleTools={toggleTools}
         dense={dense} inputRef={inputRef} onLeave={dense ? leave : undefined}
         ctxPct={ctx?.pct ?? null} ctxUsed={ctx?.used ?? 0} ctxWindow={ctx?.window ?? null} autocompact={agent.autocompact} />
-    </>
+      </div>
+      {!readOnly && side && <TasksStrip agentId={agent.id} live={liveTask} plan={plan} dense={dense} side />}
+    </div>
   );
 }

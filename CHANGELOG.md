@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Added
+
+- **Interrupt and send.** While the agent works and something is typed, a secondary button left of Send (and **Ctrl/⌘+Shift+Enter** in the box) stops the turn in progress and sends the message **before** everything already queued, which keeps its order behind it. What was in flight (the running tool, the half-written answer) is lost, and the label and tooltip say so; **Enter** still queues. It is refused while the agent serves a delegated task (the button is dimmed with the reason and the server answers 409), because stopping it would fail the orchestrator's task. `POST /api/agents/:id/messages` takes `priority: 'now'` (absent or `'queue'` as before, anything else is 400) and answers `interrupted`. Tested in the new `test-runtime-sendnow.ts` and in `test-web-chat.ts` (no model).
+
+### Changed
+
+- **The tasks go at the right of the chat.** With room for it (the chat area, not the window, at least 840 px: the conversation keeps 560 px beside a 280 px column), the tasks are a column at the right of the conversation with the whole list and its own scroll, instead of the band above it; the composer stays under the conversation. **Hide** folds it into a narrow strip with one button that says what it hides; open or folded is still kept per agent (`hive-am.tasks.<id>`). In a split view panel or a narrow area the band above stays as before, and with nothing to show there is no column. The rule is `tasksPlacement`, tested in `test-web-chat.ts` (no model).
+- **The per-agent queue is an explicit list.** It was a promise chain with a counter; now turns wait in a list run by one loop, so a message can go first. A queued delegation that is cancelled leaves the list and settles at once instead of when its turn came. The order of turns, the `status` events and the queue count right after a send are as before (`test-dispatch-cancel.ts`, `test-runtime-recovery.ts` and `test-schedules.ts` pass unchanged). The unused `clearQueue` parameter of `stopAgent` is gone; **Stop** still leaves queued messages.
+
+### Fixed
+
+- **A worker's delegated task names its orchestrator after a reload.** A page opened mid-turn said "Task from an orchestrator": the live turn (`GET /api/agents/:id/live`) now carries `from`, and the delegation running on the worker is the fallback.
+- **A to-do list left half done no longer looks like work in progress.** With no turn running, its step in progress shows as queued, without the spinner, and the tasks strip does not start open for it.
+
 ## [1.18.0] - 2026-12-24
 
 ### Added

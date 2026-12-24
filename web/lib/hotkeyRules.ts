@@ -77,6 +77,8 @@ export const HOTKEYS: HotkeyDef[] = [
   { id: 'terminal', keys: ['Ctrl', '`'], label: 'keys.terminal', group: 'existing' },
   { id: 'close', keys: ['Esc'], label: 'keys.close', group: 'existing' },
   { id: 'send', keys: ['Mod', 'Enter'], label: 'keys.send', group: 'existing' },
+  // Informative only: the chat's composer handles it itself (components/chat/Chat.tsx).
+  { id: 'sendNow', keys: ['Mod', 'Shift', 'Enter'], label: 'keys.sendNow', group: 'existing' },
 ];
 
 /** How a combination reads on screen (`Ctrl K`, `⌘ K`). */

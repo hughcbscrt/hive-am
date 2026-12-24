@@ -20,19 +20,21 @@ bus.setMaxListeners(0);
 const emit = (m: BusMessage) => bus.emit('msg', m);
 export const notifyAgentsChanged = () => emit({ kind: 'agents_changed' });
 
-/** The turn running now. `startedAt` (epoch ms) lets a page opened mid-turn show how long it has been running. */
-interface Live { turnId: string; prompt: string; events: StreamEvent[]; source: 'user' | 'dispatch'; origin?: Origin; startedAt: number }
-// `dispatchId` is the delegation the running turn serves; `cancelled` holds queued delegations taken back before their turn came.
-interface State { chain: Promise<unknown>; controller: AbortController | null; dispatchId: string | null; queued: number; live: Live | null; cancelled: Set<string> }
+/** The turn running now. `startedAt` (epoch ms) lets a page opened mid-turn show how long it has been running, `from` which orchestrator it serves. */
+interface Live { turnId: string; prompt: string; events: StreamEvent[]; source: 'user' | 'dispatch'; from?: string; origin?: Origin; startedAt: number }
+/** A turn waiting in an agent's queue, and how to settle the promise its sender holds. */
+interface Job { prompt: string; source: 'user' | 'dispatch'; from?: string; dispatchId?: string; origin?: Origin; resolve: (r: TurnResult) => void; reject: (e: unknown) => void }
+// `dispatchId` is the delegation the running turn serves; `pending` is the queue in order, and `pumping` says a loop is (or is about to be) running it.
+interface State { pending: Job[]; pumping: boolean; controller: AbortController | null; dispatchId: string | null; live: Live | null }
 const states = new Map<string, State>();
 const st = (id: string): State => {
   let s = states.get(id);
-  if (!s) states.set(id, (s = { chain: Promise.resolve(), controller: null, dispatchId: null, queued: 0, live: null, cancelled: new Set() }));
+  if (!s) states.set(id, (s = { pending: [], pumping: false, controller: null, dispatchId: null, live: null }));
   return s;
 };
 
 export const liveTurn = (id: string) => states.get(id)?.live ?? null;
-export const queueDepth = (id: string) => states.get(id)?.queued ?? 0;
+export const queueDepth = (id: string) => states.get(id)?.pending.length ?? 0;
 /** The channel message the agent is answering right now, if the running turn came from one. */
 export const liveOrigin = (id: string) => states.get(id)?.live?.origin;
 export const liveSource = (id: string) => states.get(id)?.live?.source;
@@ -54,21 +56,55 @@ function effortOf(agent: Agent, fromOrigin?: string): string | undefined {
 
 export interface TurnResult { ok: boolean; text: string; error?: string }
 
-/** Queue a prompt for an agent. Turns for one agent run strictly one at a time. */
-export function sendTurn(agentId: string, prompt: string, source: 'user' | 'dispatch' = 'user', from?: string, dispatchId?: string, origin?: Origin): Promise<TurnResult> {
+/**
+ * Queue a prompt for an agent. Turns for one agent run strictly one at a time, in queue order; `front` puts this one ahead of every
+ * queued turn (the one running now is not touched).
+ */
+export function sendTurn(agentId: string, prompt: string, source: 'user' | 'dispatch' = 'user', from?: string, dispatchId?: string, origin?: Origin, front = false): Promise<TurnResult> {
   const s = st(agentId);
-  s.queued++;
-  emit({ kind: 'status', agentId, status: s.live ? 'running' : 'queued', queued: s.queued });
-  const job = s.chain.then(() => execute(agentId, prompt, source, from, dispatchId, origin));
-  s.chain = job.catch(() => undefined);
-  return job;
+  const done = new Promise<TurnResult>((resolve, reject) => {
+    const job: Job = { prompt, source, from, dispatchId, origin, resolve, reject };
+    if (front) s.pending.unshift(job); else s.pending.push(job);
+  });
+  emit({ kind: 'status', agentId, status: s.live ? 'running' : 'queued', queued: s.pending.length });
+  if (!s.pumping) {
+    s.pumping = true;
+    // The first turn starts one microtask later, so a sender reads the queue with its own message still in it.
+    queueMicrotask(() => { void pump(agentId, s); });
+  }
+  return done;
+}
+
+/** Runs an agent's queue until it is empty. A loop, never recursion; a turn that throws rejects only its own promise and the queue goes on. */
+async function pump(agentId: string, s: State): Promise<void> {
+  try {
+    for (let job = s.pending.shift(); job; job = s.pending.shift()) {
+      try { job.resolve(await execute(agentId, job.prompt, job.source, job.from, job.dispatchId, job.origin)); }
+      catch (e) { job.reject(e); }
+      // Whoever waits on the turn that just ended (a delegation storing its result) hears it before the next one starts.
+      await null;
+    }
+  } finally { s.pumping = false; }
+}
+
+/** Thrown by `interruptAndSend` when the turn running now is a delegated one: stopping it would fail the orchestrator's task. */
+export class DelegatedTurnError extends Error { constructor() { super('The agent is doing a delegated task. Cancel it from its orchestrator.'); } }
+
+/**
+ * Sends a prompt that goes first: it is put ahead of every queued turn and the agent's own turn running now is stopped (what it was doing
+ * is lost). Refused while the agent serves a delegated task. With the agent idle it is a normal send. `interrupted` says a turn was stopped.
+ */
+export function interruptAndSend(agentId: string, prompt: string, origin?: Origin): { interrupted: boolean; done: Promise<TurnResult> } {
+  const s = st(agentId);
+  if (s.live?.source === 'dispatch') throw new DelegatedTurnError();
+  const done = sendTurn(agentId, prompt, 'user', undefined, undefined, origin, true);
+  const interrupted = !!s.controller && !s.controller.signal.aborted;
+  if (interrupted) s.controller!.abort();
+  return { interrupted, done };
 }
 
 async function execute(agentId: string, prompt: string, source: 'user' | 'dispatch', from?: string, dispatchId?: string, origin?: Origin): Promise<TurnResult> {
   const s = st(agentId);
-  // A delegation cancelled while it waited never reaches the provider; it already left the queue count when it was cancelled.
-  if (dispatchId && s.cancelled.delete(dispatchId)) return { ok: false, text: '', error: 'Cancelled' };
-  s.queued--;
   let raw: ReturnType<typeof agents.get>;
   let agent: ReturnType<typeof resolved>;
   let delegated = false;
@@ -102,11 +138,11 @@ async function execute(agentId: string, prompt: string, source: 'user' | 'dispat
   try {
     s.controller = controller;
     s.dispatchId = dispatchId ?? null;
-    s.live = { turnId, prompt, events: [], source, origin, startedAt: Date.now() };
+    s.live = { turnId, prompt, events: [], source, from, origin, startedAt: Date.now() };
     if (dispatchId) dispatches.setRunning(dispatchId);
     agents.setStatus(agentId, 'running');
     emit({ kind: 'turn_start', agentId, turnId, prompt, source, from, channel: origin && { platform: origin.platform, place: origin.place, user: origin.userName } });
-    emit({ kind: 'status', agentId, status: 'running', queued: s.queued });
+    emit({ kind: 'status', agentId, status: 'running', queued: s.pending.length });
     // Composing the instructions can fail too (a damaged skill row...): that is this turn's error, and it must not leave the agent "running" forever.
     const base = composeInstructions(agent, delegated);
     nbVersion = notebooks.get(agentId).version;
@@ -144,24 +180,27 @@ async function execute(agentId: string, prompt: string, source: 'user' | 'dispat
   s.live = null;
   if (!error && !delegated && !controller.signal.aborted) { agents.setInstrHash(agentId, hash); notebooks.markSeen(agentId, nbVersion); }
   agents.setStatus(agentId, error ? 'error' : 'idle');
-  emit({ kind: 'status', agentId, status: error ? 'error' : 'idle', queued: s.queued });
+  emit({ kind: 'status', agentId, status: error ? 'error' : 'idle', queued: s.pending.length });
   return { ok: !error && !controller.signal.aborted, text: (summary ?? text).trim(), error: error ?? (controller.signal.aborted ? 'Stopped' : undefined) };
 }
 
-export function stopAgent(agentId: string, clearQueue = true): boolean {
+/** Stops the turn running now. Queued turns stay queued and run next. */
+export function stopAgent(agentId: string): boolean {
   const s = states.get(agentId);
   if (!s?.controller) return false;
   s.controller.abort();
   return true;
 }
 
-/** Takes a queued delegation out of the worker's queue: its turn is skipped when the chain reaches it, and the count drops now. */
+/** Takes a queued delegation out of the worker's queue: it never reaches the provider, its sender hears `Cancelled` now and the count drops now. */
 export function cancelQueued(agentId: string, dispatchId: string): boolean {
   const s = states.get(agentId);
-  if (!s || s.queued <= 0 || s.cancelled.has(dispatchId)) return false;
-  s.cancelled.add(dispatchId);
-  s.queued--;
-  emit({ kind: 'status', agentId, status: s.live ? 'running' : s.queued ? 'queued' : agents.get(agentId)?.status === 'error' ? 'error' : 'idle', queued: s.queued });
+  const at = s ? s.pending.findIndex((j) => j.dispatchId === dispatchId) : -1;
+  if (!s || at < 0) return false;
+  const [job] = s.pending.splice(at, 1);
+  job.resolve({ ok: false, text: '', error: 'Cancelled' });
+  const queued = s.pending.length;
+  emit({ kind: 'status', agentId, status: s.live ? 'running' : queued ? 'queued' : agents.get(agentId)?.status === 'error' ? 'error' : 'idle', queued });
   return true;
 }
 

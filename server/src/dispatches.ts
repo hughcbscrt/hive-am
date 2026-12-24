@@ -88,7 +88,7 @@ export function cancelTask(by: string | null, id: string): TaskCancel {
     if (was === 'queued') cancelQueued(row.to_id, id);
     else abortDispatch(row.to_id, id);
     notifyAgentsChanged();
-    // At once, not when the turn ends: a queued task only settles when the worker's queue reaches it.
+    // At once, not when the aborted turn ends.
     if (by === null) void announce(id);
   }
   const now = dispatches.get(id) ?? row;

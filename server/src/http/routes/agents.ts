@@ -6,7 +6,7 @@ import { uploadsBlock } from '../../connections/prompt.js';
 import { compactOpencodeSession } from '../../providers/opencode-server.js';
 import { opencodeCanCompact } from '../../providers/opencode.js';
 import { readHistory } from '../../history/index.js';
-import { liveTurn, notifyAgentsChanged, queueDepth, sendTurn, stopAgent } from '../../runtime.js';
+import { DelegatedTurnError, interruptAndSend, liveSource, liveTurn, notifyAgentsChanged, queueDepth, sendTurn, stopAgent } from '../../runtime.js';
 import { sessionStats } from '../../stats.js';
 import { summaryOf } from '../../sessions-summary.js';
 import { emptyUsage } from '../../pricing.js';
@@ -24,17 +24,28 @@ route('PATCH', '/api/agents/:id', async ({ req, params }) => updateAgent(params[
 route('DELETE', '/api/agents/:id', ({ params }) => { removeAgent(params[0]); return { ok: true }; });
 route('POST', '/api/agents/:id/messages', async ({ req, params }) => {
   const a = agentOrFail(params[0]);
-  const { prompt, files, images } = await body(req, UPLOAD_LIMIT);   // `images` is the name this field had at first
+  const { prompt, files, images, priority } = await body(req, UPLOAD_LIMIT);   // `images` is the name this field had at first
   let msg = text(prompt);
   const sent = files ?? images, hasFiles = Array.isArray(sent) && sent.length > 0;
   if (!msg.trim() && !hasFiles) throw bad('Message is empty');
+  // `now` stops the agent's own turn and goes ahead of the queue; absent or `queue` waits at the end, as always.
+  if (priority !== undefined && priority !== 'queue' && priority !== 'now') throw bad('priority must be "queue" or "now"');
+  const now = priority === 'now';
+  if (now && liveSource(a.id) === 'dispatch') throw delegatedBusy();
   if (hasFiles) {
     try { const saved = saveUploads(a.id, sent); msg = `${msg.trim() || '(no text)'}${uploadsBlock(saved)}`; }
     catch (e) { throw bad(e instanceof Error ? e.message : 'The files could not be saved'); }
   }
-  void sendTurn(a.id, msg).catch((e) => console.error('[turn]', e));
-  return { accepted: true, prompt: msg };
+  if (!now) {
+    void sendTurn(a.id, msg).catch((e) => console.error('[turn]', e));
+    return { accepted: true, prompt: msg, interrupted: false };
+  }
+  // Nothing awaits between the check above and here, so the turn running now is still the one that was checked.
+  const { interrupted, done } = interruptAndSend(a.id, msg);
+  void done.catch((e) => console.error('[turn]', e));
+  return { accepted: true, prompt: msg, interrupted };
 });
+const delegatedBusy = () => new HttpError(409, new DelegatedTurnError().message);
 // A file that was sent from the chat, for its thumbnail or download: only from this agent's inbox; pictures inline, anything else only as a download.
 route('GET', '/api/agents/:id/inbox', ({ params, url, res }) => {
   const a = agentOrFail(params[0]);
