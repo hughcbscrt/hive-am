@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-24
+
 ### Added
 
 - **Tasks strip in the chat.** A band between the statistics bar and the conversation says what the agent is doing, in terms every provider has: the tasks an orchestrator delegated that are queued or running plus the 3 latest finished (worker, task on one line and state with icon and word; each row opens the worker's chat), the delegated task a worker is serving ("Task from *name*"), and the agent's own to-do list only when it wrote one (Claude's `TodoWrite`, OpenCode's `todowrite`; a finished list says how old it is). Folded it is one line ("Tasks · 2 delegated in progress · 3/7 done"); open it shows up to 6 rows and scrolls inside. Open or folded is kept per agent (`hive-am.tasks.<id>`), open by default while something is in progress; in a split view panel it starts folded. With nothing to show (a new agent, Kiro or Cursor) the band does not exist. Tested in the new `test-web-chat.ts` (no model).
@@ -400,7 +402,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/hughcbscrt/hive-am/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/hughcbscrt/hive-am/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/hughcbscrt/hive-am/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/hughcbscrt/hive-am/compare/v1.14.0...v1.15.0
