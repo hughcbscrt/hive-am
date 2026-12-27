@@ -1,81 +1,198 @@
-// The rules of the split view of the chat (web/lib/splitRules.ts): the saved state, how many panels fit, which agent shows where
-// (`focusAgent`), adding, removing, moving and pruning the selection, `[` / `]` between panels and
-// Tab in visual order (`tabStop`, `tabGap`). No model, no browser.
+// The rules of the split view of the chat (web/lib/splitRules.ts): the tiling tree (insert, remove, replace, swap, neighbours,
+// equal shares, the size it needs), which agent shows where (`focusAgent`), the saved state and its migration from `{on, ids}`,
+// `[` / `]` between panels and Tab in reading order (`tabStop`, `tabGap`). No model, no browser.
 // Usage: HIVE_AM_HOME=$(mktemp -d) npx tsx scripts/test-web-split.ts
 import './_guard.js';
-import { EMPTY_SPLIT, MAX_VISIBLE, MIN_PANE, SPLIT_KEY, addAgent, capacityOf, fallbackActive, focusAgent, nextPane, parseSplit, removeAgent, tabGap, tabStop, visibleOf } from '../../web/lib/splitRules.ts';
-import { movePin, pruneIds } from '../../web/lib/pinRules.ts';
+import {
+  EMPTY_SPLIT, MIN_H, MIN_W, SPLIT_KEY, afterRemove, focusAgent, insertBeside, isLeaf, layout, leaves, minSize, neighbor, nextPane,
+  normalize, parseSplit, removeLeaf, replaceLeaf, swapLeaves, tabGap, tabStop, type Node, type Tree,
+} from '../../web/lib/splitRules.ts';
 let fail = 0;
 const eq = (name: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : `got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); if (!ok) fail++; };
-const same = (name: string, got: unknown, want: unknown) => { const ok = got === want; console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : 'a new array where the same was expected'); if (!ok) fail++; };
+const same = (name: string, got: unknown, want: unknown) => { const ok = got === want; console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : 'a new value where the same was expected'); if (!ok) fail++; };
+const check = (name: string, ok: boolean, detail = '') => { console.log(ok ? 'PASS' : 'FAIL', name, ok ? '' : detail); if (!ok) fail++; };
+
+// Short builders: L('a') a leaf, R(...) a row, C(...) a column.
+const L = (id: string): Node => ({ id });
+const R = (...c: Node[]): Node => ({ d: 'r', c });
+const C = (...c: Node[]): Node => ({ d: 'c', c });
+/** The tree as text, `r(a,c(b,c))`, so a failure reads well. */
+const show = (t: Tree): string => (!t ? 'null' : isLeaf(t) ? t.id : `${t.d}(${t.c.map(show).join(',')})`);
+const shape = (name: string, got: Tree, want: Tree) => eq(name, show(got), show(want));
+/** The invariants: no container with fewer than 2 children or a child with its own direction, every agent once. */
+const valid = (t: Tree): boolean => {
+  const ids = leaves(t);
+  if (new Set(ids).size !== ids.length) return false;
+  const walk = (n: Node, parent: 'r' | 'c' | null): boolean => isLeaf(n) ? !!n.id : n.c.length >= 2 && n.d !== parent && n.c.every((ch) => walk(ch, n.d));
+  return !t || walk(t, null);
+};
+// A seeded random generator, so a failure repeats.
+let seed = 95;
+const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
 
 // ---- constants ----
-eq('constants: key, narrowest panel, most visible', [SPLIT_KEY, MIN_PANE, MAX_VISIBLE], ['hive-am.split', 420, 4]);
+eq('constants: key and the smallest panel', [SPLIT_KEY, MIN_W, MIN_H], ['hive-am.split', 360, 320]);
 
-// ---- parseSplit ----
-eq('parse: a valid value', parseSplit({ on: true, ids: ['a', 'b'] }), { on: true, ids: ['a', 'b'] });
-eq('parse: off with ids keeps them', parseSplit({ on: false, ids: ['a'] }), { on: false, ids: ['a'] });
-eq('parse: duplicates, empty strings and non-strings dropped', parseSplit({ on: true, ids: ['a', 'a', '', 3, null, 'b', { x: 1 }] }), { on: true, ids: ['a', 'b'] });
-eq('parse: no maximum on the ids', parseSplit({ on: true, ids: Array.from({ length: 30 }, (_, i) => `a${i}`) }).ids.length, 30);
-for (const [name, raw] of [['null', null], ['a string', 'on'], ['a number', 1], ['an array', ['a']], ['no on', { ids: ['a'] }], ['on not a boolean', { on: 'yes', ids: ['a'] }], ['ids not an array', { on: true, ids: 'a' }], ['undefined', undefined]] as const) {
+// ---- insertBeside (criteria 1 to 4) ----
+shape('insert: right of a leaf is a row', insertBeside(L('a'), 'a', 'right', 'b'), R(L('a'), L('b')));
+shape('insert: below a leaf is a column', insertBeside(L('a'), 'a', 'below', 'b'), C(L('a'), L('b')));
+const ab = R(L('a'), L('b'));
+shape('insert: right of a in a row goes right after it', insertBeside(ab, 'a', 'right', 'n'), R(L('a'), L('n'), L('b')));
+shape('insert: below a in a row makes a column there', insertBeside(ab, 'a', 'below', 'n'), R(C(L('a'), L('n')), L('b')));
+shape('insert: right of the last of a row is appended', insertBeside(ab, 'b', 'right', 'n'), R(L('a'), L('b'), L('n')));
+const abc = R(L('a'), C(L('b'), L('c')));
+shape('insert: right of b in row(a, column(b, c))', insertBeside(abc, 'b', 'right', 'n'), R(L('a'), C(R(L('b'), L('n')), L('c'))));
+shape('insert: below b in row(a, column(b, c)) joins the column', insertBeside(abc, 'b', 'below', 'n'), R(L('a'), C(L('b'), L('n'), L('c'))));
+shape('insert: whole view right on a row appends', insertBeside(ab, null, 'right', 'n'), R(L('a'), L('b'), L('n')));
+shape('insert: whole view right on a column wraps it in a row', insertBeside(C(L('a'), L('b')), null, 'right', 'n'), R(C(L('a'), L('b')), L('n')));
+shape('insert: whole view below on a column appends', insertBeside(C(L('a'), L('b')), null, 'below', 'n'), C(L('a'), L('b'), L('n')));
+shape('insert: whole view below on a row wraps it in a column', insertBeside(ab, null, 'below', 'n'), C(R(L('a'), L('b')), L('n')));
+shape('insert: whole view on a leaf', insertBeside(L('a'), null, 'below', 'n'), C(L('a'), L('n')));
+shape('insert: an empty tree makes the new one the root', insertBeside(null, null, 'right', 'n'), L('n'));
+shape('insert: an empty tree with a target too', insertBeside(null, 'x', 'below', 'n'), L('n'));
+shape('insert: a target not in the tree counts as the whole view', insertBeside(ab, 'zz', 'right', 'n'), R(L('a'), L('b'), L('n')));
+same('insert: an agent already in the tree, same tree', insertBeside(abc, 'a', 'right', 'c'), abc);
+
+// ---- removeLeaf (criterion 6) ----
+shape('remove: c from row(a, column(b, c))', removeLeaf(abc, 'c'), R(L('a'), L('b')));
+shape('remove: b from row(a, column(b, row(c, d))) flattens', removeLeaf(R(L('a'), C(L('b'), R(L('c'), L('d')))), 'b'), R(L('a'), L('c'), L('d')));
+shape('remove: the middle of a row of 3', removeLeaf(R(L('a'), L('b'), L('c')), 'b'), R(L('a'), L('c')));
+shape('remove: a from row(a, column(b, c)) leaves the column', removeLeaf(abc, 'a'), C(L('b'), L('c')));
+eq('remove: the only agent is null', removeLeaf(L('a'), 'a'), null);
+same('remove: not in the tree, same tree', removeLeaf(abc, 'x'), abc);
+same('remove: from an empty tree', removeLeaf(null, 'x'), null);
+
+// ---- random sequences keep the invariants (criterion 5) ----
+{
+  let bad = '';
+  for (let run = 0; run < 200 && !bad; run++) {
+    let t: Tree = null;
+    let n = 0;
+    for (let step = 0; step < 30 && !bad; step++) {
+      const ids = leaves(t);
+      const before = t;
+      if (!ids.length || rnd() < 0.65) t = insertBeside(t, rnd() < 0.15 || !ids.length ? null : pick(ids), rnd() < 0.5 ? 'right' : 'below', `x${n++}`);
+      else t = removeLeaf(t, pick(ids));
+      if (!valid(t)) bad = `run ${run} step ${step}: ${show(before)} -> ${show(t)}`;
+      else if (rnd() < 0.2 && leaves(t).length >= 2) {
+        const [a, b] = [pick(leaves(t)), pick(leaves(t))];
+        const sw = swapLeaves(t, a, b);
+        if (show(sw).replace(/[^rc(),]/g, '') !== show(t).replace(/[^rc(),]/g, '') || !valid(sw)) bad = `swap changed the shape: ${show(t)} -> ${show(sw)}`;
+        t = sw;
+      }
+    }
+  }
+  check('invariants: 200 random sequences of insert, remove and swap', !bad, bad);
+}
+
+// ---- normalize ----
+shape('normalize: a container of one is its child', normalize(R(L('a'))), L('a'));
+shape('normalize: same direction is flattened', normalize(R(L('a'), R(L('b'), L('c')))), R(L('a'), L('b'), L('c')));
+shape('normalize: repeated agents keep the first', normalize(R(L('a'), C(L('a'), L('b')))), R(L('a'), L('b')));
+eq('normalize: an empty container is null', normalize(R()), null);
+same('normalize: a valid tree, same tree', normalize(abc), abc);
+
+// ---- layout (criterion 7) ----
+{
+  const r = layout(abc);
+  eq('layout: row(a, column(b, c)) halves, then halves', [r.get('a'), r.get('b'), r.get('c')], [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }]);
+  const three = layout(R(L('a'), L('b'), L('c')));
+  check('layout: a row of 3 in thirds', [...three.values()].every((x, i) => Math.abs(x.w - 1 / 3) < 1e-12 && Math.abs(x.x - i / 3) < 1e-12));
+  eq('layout: an empty tree has no rectangles', layout(null).size, 0);
+  let bad = '';
+  for (let k = 0; k < 20 && !bad; k++) {
+    let t: Tree = null;
+    const size = 2 + Math.floor(rnd() * 12);
+    for (let i = 0; i < size; i++) t = insertBeside(t, rnd() < 0.2 ? null : pick([...leaves(t), 'none']), rnd() < 0.5 ? 'right' : 'below', `t${i}`);
+    const rects = [...layout(t).entries()];
+    const area = rects.reduce((s, [, x]) => s + x.w * x.h, 0);
+    if (Math.abs(area - 1) > 1e-9) bad = `tree ${k} ${show(t)}: area ${area}`;
+    for (let i = 0; i < rects.length && !bad; i++) for (let j = i + 1; j < rects.length && !bad; j++) {
+      const [, p] = rects[i], [, q] = rects[j];
+      const ox = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x), oy = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+      if (ox > 1e-9 && oy > 1e-9) bad = `tree ${k} ${show(t)}: ${rects[i][0]} overlaps ${rects[j][0]}`;
+    }
+  }
+  check('layout: 20 random trees fill the area exactly with no overlap', !bad, bad);
+}
+
+// ---- minSize (criterion 8) ----
+eq('min size: a leaf', minSize(L('a')), [360, 320]);
+eq('min size: row(a, column(b, c))', minSize(abc), [720, 640]);
+eq('min size: row(a, column(b, row(c, d)))', minSize(R(L('a'), C(L('b'), R(L('c'), L('d'))))), [1440, 640]);
+eq('min size: a column of 3', minSize(C(L('a'), L('b'), L('c'))), [360, 960]);
+eq('min size: a row of 3', minSize(R(L('a'), L('b'), L('c'))), [1080, 320]);
+eq('min size: a narrow area lowers the minimum', minSize(ab, 340, 320), [680, 320]);
+eq('min size: an empty tree', minSize(null), [0, 0]);
+
+// ---- leaves, replaceLeaf, afterRemove (criterion 9) ----
+eq('leaves: reading order', leaves(R(L('a'), C(L('b'), R(L('c'), L('d'))), L('e'))), ['a', 'b', 'c', 'd', 'e']);
+eq('leaves: an empty tree', leaves(null), []);
+shape('replace: same place, same shape', replaceLeaf(abc, 'b', 'x'), R(L('a'), C(L('x'), L('c'))));
+same('replace: by itself, same tree', replaceLeaf(abc, 'b', 'b'), abc);
+same('replace: not in the tree, same tree', replaceLeaf(abc, 'zz', 'x'), abc);
+same('replace: by one already in the tree, same tree', replaceLeaf(abc, 'b', 'a'), abc);
+eq('after remove: the previous leaf', afterRemove(abc, 'c'), 'b');
+eq('after remove: the first one gives the next', afterRemove(abc, 'a'), 'b');
+eq('after remove: the only one gives none', afterRemove(L('a'), 'a'), null);
+eq('after remove: not in the tree gives none', afterRemove(abc, 'x'), null);
+
+// ---- swapLeaves and neighbor (reorder: "Swap with...") ----
+shape('swap: a and c trade places', swapLeaves(abc, 'a', 'c'), R(L('c'), C(L('b'), L('a'))));
+same('swap: with itself, same tree', swapLeaves(abc, 'a', 'a'), abc);
+same('swap: one not in the tree, same tree', swapLeaves(abc, 'a', 'x'), abc);
+eq('neighbor: row(a, column(b, c)) in the 4 sides of each', ['a', 'b', 'c'].map((id) => (['left', 'right', 'up', 'down'] as const).map((s) => neighbor(abc, id, s))),
+  [[null, 'b', null, null], ['a', null, null, 'c'], ['a', null, 'b', null]]);
+eq('neighbor: ties go to the first in reading order', neighbor(R(C(L('a'), L('b')), L('c')), 'c', 'left'), 'a');
+eq('neighbor: the longest shared edge wins', neighbor(R(C(L('a'), L('b'), L('c')), C(L('d'), L('e'))), 'd', 'left'), 'a');
+eq('neighbor: of the shorter stretch below', neighbor(R(C(L('a'), L('b'), L('c')), C(L('d'), L('e'))), 'b', 'right'), 'd');
+eq('neighbor: not in the tree', neighbor(abc, 'x', 'left'), null);
+eq('neighbor: a single panel has none', neighbor(L('a'), 'a', 'right'), null);
+
+// ---- focusAgent (criterion 10) ----
+same('focus: in the tree, same tree', focusAgent(abc, 'a', 'c'), abc);
+same('focus: the active one itself, same tree', focusAgent(abc, 'b', 'b'), abc);
+shape('focus: not in the tree replaces the active panel', focusAgent(abc, 'b', 'x'), R(L('a'), C(L('x'), L('c'))));
+shape('focus: with no active panel, the first leaf', focusAgent(abc, null, 'x'), R(L('x'), C(L('b'), L('c'))));
+shape('focus: an active one not in the tree counts as none', focusAgent(abc, 'zz', 'x'), R(L('x'), C(L('b'), L('c'))));
+shape('focus: an empty tree, the root', focusAgent(null, null, 'x'), L('x'));
+
+// ---- parseSplit and the migration (criterion 11) ----
+const row3 = parseSplit({ on: true, ids: ['a', 'b', 'c'] });
+eq('parse: old {on, ids} becomes one row in the same order', [row3.on, show(row3.tree)], [true, 'r(a,b,c)']);
+eq('parse: old with one id is a leaf', parseSplit({ on: false, ids: ['a'] }), { on: false, tree: { id: 'a' } });
+eq('parse: old with no ids is empty', parseSplit({ on: true, ids: [] }), { on: true, tree: null });
+eq('parse: old with repeated, empty and odd ids', show(parseSplit({ on: true, ids: ['a', 'a', '', 3, null, 'b', { x: 1 }] }).tree), 'r(a,b)');
+eq('parse: old with many ids keeps them all (no maximum)', leaves(parseSplit({ on: true, ids: Array.from({ length: 30 }, (_, i) => `a${i}`) }).tree).length, 30);
+const saved = { v: 2, on: true, tree: { d: 'r', c: [{ id: 'a' }, { d: 'c', c: [{ id: 'b' }, { id: 'c' }] }] } };
+eq('parse: a valid v2 tree is used as is', parseSplit(saved), { on: true, tree: saved.tree });
+eq('parse: v2 with an empty tree', parseSplit({ v: 2, on: false, tree: null }), { on: false, tree: null });
+eq('parse: v2 with a tree that only needs tidying', show(parseSplit({ v: 2, on: true, tree: { d: 'r', c: [{ id: 'a' }, { d: 'r', c: [{ id: 'b' }] }] } }).tree), 'r(a,b)');
+for (const [name, tree] of [
+  ['a repeated agent', { d: 'r', c: [{ id: 'a' }, { id: 'a' }] }], ['a bad direction', { d: 'x', c: [{ id: 'a' }] }], ['an empty id', { id: '' }],
+  ['a number', 5], ['children not an array', { d: 'r', c: 'a' }], ['a bad child', { d: 'c', c: [{ id: 'a' }, 'b'] }],
+  ['too deep', Array.from({ length: 40 }).reduce<unknown>((n, _, i) => ({ d: i % 2 ? 'r' : 'c', c: [n, { id: `z${i}` }] }), { id: 'root' })],
+] as const) {
+  eq(`parse: v2 with ${name} falls back to ids`, show(parseSplit({ v: 2, on: true, tree, ids: ['p', 'q'] }).tree), 'r(p,q)');
+  eq(`parse: v2 with ${name} and no ids is empty`, parseSplit({ v: 2, on: true, tree }), EMPTY_SPLIT);
+}
+eq('parse: v2 with no tree at all falls back to ids', show(parseSplit({ v: 2, on: true, ids: ['p'] }).tree), 'p');
+for (const [name, raw] of [['null', null], ['a string', 'on'], ['a number', 1], ['an array', ['a']], ['no on', { ids: ['a'] }], ['on not a boolean', { on: 'yes', ids: ['a'] }], ['ids not an array', { on: true, ids: 'a' }], ['undefined', undefined], ['v2 with on not a boolean', { v: 2, on: 1, tree: { id: 'a' } }]] as const) {
   eq(`parse: ${name} is the empty state`, parseSplit(raw), EMPTY_SPLIT);
 }
-
-// ---- capacityOf ----
-for (const [w, want] of [[0, 1], [NaN, 1], [-50, 1], [Infinity, 1], [419, 1], [420, 1], [839, 1], [840, 2], [1259, 2], [1260, 3], [1679, 3], [1680, 4], [5000, 4]] as const) {
-  eq(`capacity: ${w} px holds ${want}`, capacityOf(w), want);
+{
+  const raw = { on: true, ids: ['a', 'b'] }, copy = JSON.stringify(raw);
+  parseSplit(raw);
+  eq('parse: reading does not change the stored value', JSON.stringify(raw), copy);
 }
-// the real layouts at 1440 and 1920 wide: rail 220 or 64, side list 290 or 68
-eq('capacity: 1440 with the rail and the side list open (930) is 2', capacityOf(1440 - 220 - 290), 2);
-eq('capacity: 1440 with both folded (1308) is 3', capacityOf(1440 - 64 - 68), 3);
-eq('capacity: 1920 with both folded (1788) is 4', capacityOf(1920 - 64 - 68), 4);
-eq('capacity: 1920 with only the side list folded (1632) is 3', capacityOf(1920 - 220 - 68), 3);
-eq('capacity: no panel narrower than 420 at any width', Array.from({ length: 300 }, (_, i) => i * 20).every((w) => capacityOf(w) === 1 || w / capacityOf(w) >= MIN_PANE), true);
 
-// ---- visibleOf ----
-const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-eq('visible: the first capacity ids', visibleOf(seven, 2), ['a', 'b']);
-eq('visible: fewer chosen than capacity', visibleOf(['a'], 4), ['a']);
-eq('visible: capacity 1', visibleOf(seven, 1), ['a']);
-eq('visible: empty selection', visibleOf([], 3), []);
-
-// ---- focusAgent ----
-const ids = ['a', 'b', 'c', 'd'];
-same('focus: already visible, nothing moves (same array)', focusAgent(ids, 2, 'a', 'b'), ids);
-same('focus: the active one itself', focusAgent(ids, 2, 'a', 'a'), ids);
-eq('focus: hidden swaps with the active panel', focusAgent(ids, 2, 'a', 'd'), ['d', 'b', 'c', 'a']);
-eq('focus: hidden swaps with the active second panel', focusAgent(ids, 2, 'b', 'c'), ['a', 'c', 'b', 'd']);
-eq('focus: hidden with no known active swaps with the last visible', focusAgent(ids, 2, null, 'd'), ['a', 'd', 'c', 'b']);
-eq('focus: hidden with an active that is hidden itself swaps with the last visible', focusAgent(ids, 2, 'c', 'd'), ['a', 'd', 'c', 'b']);
-eq('focus: not chosen with room is appended', focusAgent(['a'], 3, 'a', 'x'), ['a', 'x']);
-eq('focus: not chosen with an empty selection', focusAgent([], 2, null, 'x'), ['x']);
-eq('focus: not chosen and full takes the active slot, the displaced goes last', focusAgent(ids, 2, 'a', 'x'), ['x', 'b', 'c', 'd', 'a']);
-eq('focus: not chosen, full, active second', focusAgent(['a', 'b'], 2, 'b', 'x'), ['a', 'x', 'b']);
-eq('focus: not chosen, full, no known active: the last visible slot', focusAgent(['a', 'b', 'c'], 2, null, 'x'), ['a', 'x', 'c', 'b']);
-eq('focus: capacity 1, hidden swaps with the only panel', focusAgent(['a', 'b'], 1, 'a', 'b'), ['b', 'a']);
-eq('focus: capacity 1, not chosen, the old one goes to the strip', focusAgent(['a'], 1, 'a', 'x'), ['x', 'a']);
-eq('focus: nothing is ever lost', (() => { const r = focusAgent(seven, 2, 'b', 'z'); return [r.length, new Set(r).size, seven.every((x) => r.includes(x)), r.includes('z')]; })(), [8, 8, true, true]);
-eq('focus: no maximum (11 chosen, capacity 4)', focusAgent(Array.from({ length: 10 }, (_, i) => `a${i}`), 4, 'a0', 'new').length, 11);
-
-// ---- add, remove, move ----
-eq('add: appended', addAgent(['a'], 'b'), ['a', 'b']);
-same('add: already chosen, same array', addAgent(ids, 'c'), ids);
-eq('add: ten and more', Array.from({ length: 12 }, (_, i) => `a${i}`).reduce(addAgent, [] as string[]).length, 12);
-eq('remove: only that one', removeAgent(ids, 'b'), ['a', 'c', 'd']);
-same('remove: not chosen, same array', removeAgent(ids, 'x'), ids);
-eq('move: up', movePin(ids, 'c', -1), ['a', 'c', 'b', 'd']);
-eq('move: down', movePin(ids, 'a', 1), ['b', 'a', 'c', 'd']);
-same('move: the first up, same array', movePin(ids, 'a', -1), ids);
-same('move: the last down, same array', movePin(ids, 'd', 1), ids);
-
-// ---- prune deleted agents (only once the agents loaded) ----
-const exist = new Set(['a', 'c']);
-same('prune: not ready, nothing removed', pruneIds(ids, new Set(), false), ids);
-eq('prune: ready, the deleted ones go', pruneIds(ids, exist, true), ['a', 'c']);
-const kept = ['a', 'c'];
-same('prune: same array when nothing changes', pruneIds(kept, exist, true), kept);
-eq('fallback: the first visible after the active one went', fallbackActive(['c', 'd'], 2), 'c');
-eq('fallback: none left', fallbackActive([], 2), null);
+// ---- same reference when nothing changes (criterion 12) ----
+{
+  const t = R(L('a'), C(L('b'), L('c')));
+  const results = [insertBeside(t, 'a', 'right', 'b'), removeLeaf(t, 'x'), replaceLeaf(t, 'a', 'a'), swapLeaves(t, 'b', 'b'), focusAgent(t, 'a', 'c'), normalize(t)];
+  check('same tree: insert of one already there, remove of a missing one, replace by itself, swap with itself, focus, normalize', results.every((x) => x === t));
+}
 
 // ---- nextPane ----
 eq('next: right', nextPane(['a', 'b', 'c'], 'a', 1), 'b');
@@ -86,12 +203,13 @@ eq('next: unknown active, right is the first', nextPane(['a', 'b'], 'x', 1), 'a'
 eq('next: unknown active, left is the last', nextPane(['a', 'b'], null, -1), 'b');
 eq('next: one panel, nothing', nextPane(['a'], 'a', 1), null);
 eq('next: no panel, nothing', nextPane([], null, -1), null);
+eq('next: walks the reading order of a tree', (() => { const order = leaves(R(L('a'), C(L('b'), L('c')))); const seen = []; let at: string | null = 'a'; for (let i = 0; i < 3; i++) { at = nextPane(order, at, 1); seen.push(at); } return seen; })(), ['b', 'c', 'a']);
 
-// ---- tabStop (Tab in visual order, not DOM order) ----
-// ids [A1, A2, A3] sit in the DOM sorted (A2, A1, A3) but show A1 | A2 | A3: `order` is the visual list, one control each here.
+// ---- tabStop (Tab in reading order, not DOM order) ----
+// ids [A1, A2, A3] sit in the DOM sorted (A2, A1, A3) but read A1 | A2 | A3: `order` is the reading list, one control each here.
 const visual = ['A1', 'A2', 'A3'];
 const walk = (back: boolean) => { const seen: string[] = []; let at: number | null = null; for (;;) { const to = tabStop(visual.length, at, back); if (to === null || to === 'out') return [...seen, String(to)]; seen.push(visual[to]); at = to; } };
-eq('tab: from outside forward enters on the first panel and visits all in visual order', walk(false), ['A1', 'A2', 'A3', 'out']);
+eq('tab: from outside forward enters on the first panel and visits all in reading order', walk(false), ['A1', 'A2', 'A3', 'out']);
 eq('tab: from outside backward enters on the last panel and goes back to the first', walk(true), ['A3', 'A2', 'A1', 'out']);
 eq('tab: entering forward is the first control', tabStop(5, null, false), 0);
 eq('tab: entering backward is the last control', tabStop(5, null, true), 4);
