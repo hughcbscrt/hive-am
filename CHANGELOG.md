@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-27
+
 ### Changed
 
 - **The resources bar is shown only where you want it.** It used to appear on every agent's chat. It is now off until you press **Resources** in that agent's header; the choice is per agent and kept in this browser (`hive-am.chat.resources.agents`).
@@ -423,7 +425,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/hughcbscrt/hive-am/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/hughcbscrt/hive-am/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/hughcbscrt/hive-am/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/hughcbscrt/hive-am/compare/v1.16.0...v1.17.0
