@@ -284,7 +284,7 @@ const Composer = memo(function Composer({ agentId, name, running, liveSource, qu
           <button className="btn primary icon" onClick={() => void send()} disabled={!text.trim() && !images.length} aria-label={t('chat.send')}><ArrowUp size={18} /></button>
         </div>
       )}
-      <div className="composer-meta">{ctxPct !== null && !readOnly && <ContextMeter pct={ctxPct} used={ctxUsed} window={ctxWindow} autocompact={autocompact} />}<span>{dense ? t('chat.keysShort') : t('chat.keys')}</span>
+      <div className="composer-meta">{ctxPct !== null && !readOnly && <ContextMeter pct={ctxPct} used={ctxUsed} window={ctxWindow} autocompact={autocompact} />}<span className="cmp-keys">{dense ? t('chat.keysShort') : t('chat.keys')}</span>
         <div className="seg sm" role="group" aria-label={t('chat.view')}>
           <button type="button" aria-pressed={view === 'normal'} onClick={() => setChatView('normal')}>{t('chat.view.normal')}</button>
           <button type="button" aria-pressed={view === 'compact'} onClick={() => setChatView('compact')}>{t('chat.view.compact')}</button>

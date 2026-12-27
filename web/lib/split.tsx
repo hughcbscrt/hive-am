@@ -1,10 +1,10 @@
 'use client';
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { readStored, writeStored } from './hooks/usePersistentState';
-import { EMPTY_SPLIT, SPLIT_KEY, parseSplit, type SplitState } from './splitRules';
+import { EMPTY_SPLIT, SPLIT_KEY, parseSplit, type SplitState, type Tree } from './splitRules';
 
 /*
- * The split view of the chat: whether it is on and which agents are chosen, kept in this browser (`hive-am.split`) and shared
+ * The split view of the chat: whether it is on and the tiling of its panels, kept in this browser (`hive-am.split`, `{v: 2, on, tree}`) and shared
  * between tabs through the `storage` event. Mounted in the Shell, so the chat page, its header button and the palette read the
  * same state. The view itself (components/chat/SplitView.tsx) registers its panels here for `[` and `]`. Rules: lib/splitRules.ts.
  */
@@ -20,12 +20,13 @@ interface SplitCtx {
   phone: boolean;
   /** The split view shows: on, and not on a phone sized window. */
   active: boolean;
-  ids: string[];
+  /** The tiling: rows and columns with an agent at each leaf (null: no panel). */
+  tree: Tree;
   setOn: (on: boolean) => void;
-  /** Turns it on from an agent's chat: with nothing chosen yet, that agent is the first one; a saved selection is kept. */
+  /** Turns it on from an agent's chat: with no panel yet, that agent is the only one; a saved tiling is kept. */
   turnOn: (agentId: string) => void;
-  /** Changes the chosen agents; a function that returns the same array saves nothing. */
-  update: (fn: (ids: string[]) => string[]) => void;
+  /** Changes the tiling; a function that returns the same tree saves nothing. */
+  mutate: (fn: (tree: Tree) => Tree) => void;
   /** Both at once (turning it on with the first agent), in one write. */
   set: (fn: (s: SplitState) => SplitState) => void;
   panes: MutableRefObject<PaneControl | null>;
@@ -56,15 +57,15 @@ export function SplitProvider({ children }: { children: ReactNode }) {
 
   const set = useCallback((fn: (s: SplitState) => SplitState) => {
     const next = fn(cur.current);
-    if (next === cur.current || (next.on === cur.current.on && next.ids === cur.current.ids)) return;
-    cur.current = next; setState(next); writeStored(SPLIT_KEY, next);
+    if (next === cur.current || (next.on === cur.current.on && next.tree === cur.current.tree)) return;
+    cur.current = next; setState(next); writeStored(SPLIT_KEY, { v: 2, on: next.on, tree: next.tree });
   }, []);
   const setOn = useCallback((on: boolean) => set((s) => (s.on === on ? s : { ...s, on })), [set]);
-  const turnOn = useCallback((agentId: string) => set((s) => ({ on: true, ids: s.ids.length ? s.ids : [agentId] })), [set]);
-  const update = useCallback((fn: (ids: string[]) => string[]) => set((s) => { const ids = fn(s.ids); return ids === s.ids ? s : { ...s, ids }; }), [set]);
+  const turnOn = useCallback((agentId: string) => set((s) => ({ on: true, tree: s.tree ?? { id: agentId } })), [set]);
+  const mutate = useCallback((fn: (tree: Tree) => Tree) => set((s) => { const tree = fn(s.tree); return tree === s.tree ? s : { ...s, tree }; }), [set]);
 
   const value = useMemo<SplitCtx>(() => ({
-    loaded, on: state.on, phone, active: loaded && state.on && !phone, ids: state.ids, setOn, turnOn, update, set, panes,
-  }), [loaded, state, phone, setOn, turnOn, update, set]);
+    loaded, on: state.on, phone, active: loaded && state.on && !phone, tree: state.tree, setOn, turnOn, mutate, set, panes,
+  }), [loaded, state, phone, setOn, turnOn, mutate, set]);
   return <S.Provider value={value}>{children}</S.Provider>;
 }
