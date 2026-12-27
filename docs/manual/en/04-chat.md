@@ -151,6 +151,10 @@ The column shows the whole list, with its own scroll, and under the title a line
 
 Under each answer you see a discreet line with the model, input and output tokens, the cost (with `≈` if it is an estimate), the number of tools and the duration. Hover over the tokens or the cost for more detail.
 
+## The resources bar
+
+The bar with the agent's resources is hidden until you turn it on: press **Resources** in the header (in a narrow header it is in the more actions menu). The choice is per agent and kept in this browser; press it again to hide it.
+
 ## The statistics bar
 
 Under the header, a strip summarizes the session you are viewing:

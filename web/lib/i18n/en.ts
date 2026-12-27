@@ -15,6 +15,8 @@ export const en = {
   "chat.home.empty.title": "No chats yet",
   "chat.home.empty.body": "A chat is a conversation with an agent. Create the first agent to start one.",
   "cres.title": "Resources",
+  "cres.pin": "Show the resources bar for this agent",
+  "cres.unpin": "Hide the resources bar for this agent",
   "cres.none": "none of its own, showing all",
   "cres.n.error": "failing",
   "cres.n.starting": "starting",

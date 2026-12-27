@@ -151,6 +151,10 @@ La columna muestra la lista completa, con su propio desplazamiento, y bajo el t�
 
 Bajo cada respuesta ves una línea discreta con el modelo, los tokens de entrada y salida, el costo (con `≈` si es una estimación), el número de herramientas y la duración. Pasa el cursor por encima de los tokens o del costo para ver más detalle.
 
+## La barra de recursos
+
+La barra con los recursos del agente está oculta hasta que la actives: pulsa **Recursos** en la cabecera (en una cabecera angosta está en el menú de más acciones). La elección es por agente y se guarda en este navegador; vuelve a pulsarlo para ocultarla.
+
 ## La barra de estadísticas
 
 Bajo la cabecera, una franja resume la sesión que estás viendo:

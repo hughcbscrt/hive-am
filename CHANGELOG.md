@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Changed
+
+- **The resources bar is shown only where you want it.** It used to appear on every agent's chat. It is now off until you press **Resources** in that agent's header; the choice is per agent and kept in this browser (`hive-am.chat.resources.agents`).
+
 ## [1.19.0] - 2026-12-24
 
 ### Added

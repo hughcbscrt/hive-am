@@ -13,6 +13,8 @@ export const es: Record<DictKey, string> = {
   "chat.home.empty.title": "Aún no hay chats",
   "chat.home.empty.body": "Un chat es una conversación con un agente. Crea el primer agente para empezar uno.",
   "cres.title": "Recursos",
+  "cres.pin": "Mostrar la barra de recursos en este agente",
+  "cres.unpin": "Ocultar la barra de recursos en este agente",
   "cres.none": "ninguno propio, se muestran todos",
   "cres.n.error": "con error",
   "cres.n.starting": "iniciando",
