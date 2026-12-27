@@ -4,12 +4,12 @@ import { useAgentSettings } from '@/components/agents/useAgentSettings';
 import { use, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { History, MessageSquare, RotateCcw, SlidersHorizontal, Waypoints } from 'lucide-react';
+import { History, MessageSquare, RotateCcw, Server, SlidersHorizontal, Waypoints } from 'lucide-react';
 import { useAgent, useHiveData } from '@/lib/store';
 import { api } from '@/lib/api';
 import { ago, shortPath, PROVIDERS, permissionLabel } from '@/lib/meta';
 import { LAST_CHAT } from '@/lib/lastChat';
-import { writeStored } from '@/lib/hooks/usePersistentState';
+import { usePersistentState, writeStored } from '@/lib/hooks/usePersistentState';
 import { useQueryState } from '@/lib/hooks/useQueryState';
 import { Chat, type ChatApi } from '@/components/chat/Chat';
 import { SplitToggle } from '@/components/chat/SplitToggle';
@@ -46,7 +46,10 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
 
 function Workspace({ id }: { id: string }) {
   const { t } = useI18n();
-  const { ready, error, retry, refresh } = useHiveData();
+  const { ready, error, retry, refresh, objects } = useHiveData();
+  // The resources bar is off unless this agent was chosen: a list of agent ids, per browser.
+  const [resourceAgents, setResourceAgents] = usePersistentState<string[]>('hive-am.chat.resources.agents', []);
+  const showResources = Array.isArray(resourceAgents) && resourceAgents.includes(id);
   const agent = useAgent(id);
   const router = useRouter();
   const toast = useToast();
@@ -100,6 +103,10 @@ function Workspace({ id }: { id: string }) {
       { id: 'make-current', label: t('agent.makeCurrent'), onClick: () => void resume(viewing).catch((e) => toast(e instanceof Error ? e.message : String(e), 'err')), disabled: viewingDelegation },
       { id: 'back-current', label: t('agent.backToCurrent'), onClick: () => setViewing(undefined) },
     ] : []),
+    ...(objects.length ? [{
+      id: 'resources', label: t('cres.title'), hint: t(showResources ? 'cres.unpin' : 'cres.pin'), icon: <Server size={14} />, pressed: showResources,
+      onClick: () => setResourceAgents((cur) => { const list = Array.isArray(cur) ? cur : []; return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]; }),
+    }] : []),
     { id: 'new-conv', label: t('agent.newConversation'), icon: <RotateCcw size={14} />, onClick: () => setConfirm('new'), disabled: !agent.session_id || agent.status === 'running' },
   ];
 
@@ -131,7 +138,7 @@ function Workspace({ id }: { id: string }) {
               <b>{t('agent.permStale.title')}</b> {t('agent.permStale.body', { a1: permissionLabel(agent.effective.permission) })}
             </Banner>
           )}
-          <ResourceStrip agent={agent} />
+          {showResources && <ResourceStrip agent={agent} />}
           <StatsBar agent={agent} session={viewing} />
           <Chat agent={agent} sessionOverride={viewing} apiRef={chatApi} />
         </div>
