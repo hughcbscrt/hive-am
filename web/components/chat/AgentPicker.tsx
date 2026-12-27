@@ -1,26 +1,32 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
-import { ChevronRight, Search } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { ChevronRight, Columns2, Rows2, Search } from 'lucide-react';
 import { useHiveData } from '@/lib/store';
 import { usePersistentState } from '@/lib/hooks/usePersistentState';
 import { normalize } from '@/lib/paletteRules';
 import { useI18n } from '@/lib/i18n';
 import type { Agent } from '@/lib/types';
 import { Hex, Modal } from '@/components/ui';
-import { AgentOrderList } from '@/components/agents/AgentOrderList';
+import type { Dir } from '@/lib/splitRules';
 
 /**
- * Choose agents of the split view: the chosen ones in order (Up, Down and Remove, named with the agent), then every agent grouped
- * by colony like the side list (orchestrators first, the same folded groups), with Add. No maximum; a chosen agent says so instead
- * of offering Add. Escape closes it and the focus goes back to the button that opened it (Dialog).
+ * Add an agent to the split view: where it goes (to the right of or below a panel, or at the edge of the whole view), with a
+ * sentence that says it (read out when it changes), then every agent grouped by colony like the side list (orchestrators first,
+ * the same folded groups). Add adds it and closes; an agent already in the view offers Go to panel instead. With no panel yet
+ * there is nowhere to choose: the first agent fills the view. Escape closes it and the focus goes back to the button that opened
+ * it (Dialog).
  */
-export function AgentPicker({ ids, onAdd, onRemove, onMove, onClose }: {
-  ids: string[]; onAdd: (id: string) => void; onRemove: (id: string) => void; onMove: (id: string, by: -1 | 1) => void; onClose: () => void;
+export function AgentPicker({ order, activeId, dir: dir0, targetId, onAdd, onGo, onClose }: {
+  /** The agents in the view, in reading order. */ order: string[]; activeId: string | null;
+  /** Where it opens: the direction and the panel (null: the whole view). */ dir: Dir; targetId: string | null;
+  onAdd: (id: string, dir: Dir, targetId: string | null) => void; onGo: (id: string) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
   const { agents, colonies } = useHiveData();
   const [q, setQ] = useState('');
-  const list = useRef<HTMLDivElement>(null);
+  const [dir, setDir] = useState<Dir>(dir0);
+  const [target, setTarget] = useState<string>(targetId !== null && order.includes(targetId) ? targetId : '');
+  const radio = useId();
   // Shared with the side list (components/agents/AgentSwitcher.tsx): a group folded there is folded here.
   const [foldedRaw, setFolded] = usePersistentState<string[]>('hive-am.switcher.folded', []);
   const folded = Array.isArray(foldedRaw) ? foldedRaw : [];
@@ -30,7 +36,10 @@ export function AgentPicker({ ids, onAdd, onRemove, onMove, onClose }: {
   });
 
   const byId = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
-  const chosen = ids.map((id) => byId.get(id)).filter((a): a is Agent => !!a);
+  const nameOf = (id: string) => byId.get(id)?.name ?? id;
+  const inView = new Set(order);
+  const preview = !target ? t(dir === 'right' ? 'split.preview.wholeRight' : 'split.preview.wholeBelow')
+    : t(dir === 'right' ? 'split.preview.right' : 'split.preview.below', { name: nameOf(target) });
   const groups = useMemo(() => {
     const nq = normalize(q.trim());
     const match = (a: Agent) => !nq || normalize(`${a.name} ${a.description} ${a.provider} ${a.model}`).includes(nq);
@@ -41,25 +50,30 @@ export function AgentPicker({ ids, onAdd, onRemove, onMove, onClose }: {
   }, [agents, colonies, q, t]);
   const isOpen = (key: string) => !!q || !folded.includes(key);
 
-  // Add replaces the button with "In the view": the focus goes to the next Add of the list, or back to the search field.
-  const add = (id: string) => {
-    const buttons = [...(list.current?.querySelectorAll<HTMLElement>('[data-add]') ?? [])];
-    const at = buttons.findIndex((b) => b.dataset.add === id);
-    const next = buttons[at + 1] ?? buttons[at - 1];
-    onAdd(id);
-    requestAnimationFrame(() => (next?.isConnected ? next : list.current?.closest<HTMLElement>('[role="dialog"]')?.querySelector<HTMLElement>('input'))?.focus());
-  };
-
   return (
-    <Modal title={t('split.editTitle')} onClose={onClose}>
+    <Modal title={t('split.addTitle')} onClose={onClose}>
       <div className="sp-pick">
-        <section>
-          <h4 className="eyebrow">{t('split.listLabel')}</h4>
-          {chosen.length ? <AgentOrderList agents={chosen} onMove={onMove} onRemove={onRemove} label={t('split.listLabel')} labels={{ up: 'split.moveUp', down: 'split.moveDown', remove: 'split.remove' }} />
-            : <p className="muted small m0">{t('split.listEmpty')}</p>}
-        </section>
+        {order.length > 0 && (<>
+          <fieldset className="sp-where">
+            <legend className="eyebrow">{t('split.where')}</legend>
+            {(['right', 'below'] as const).map((d) => (
+              <label key={d} className="sp-opt">
+                <input type="radio" name={radio} value={d} checked={dir === d} onChange={() => setDir(d)} />
+                <span className="sp-dot" aria-hidden />{d === 'right' ? <Columns2 size={15} aria-hidden /> : <Rows2 size={15} aria-hidden />}{t(d === 'right' ? 'split.dir.right' : 'split.dir.below')}
+              </label>
+            ))}
+          </fieldset>
+          <label className="sp-beside">
+            <span className="eyebrow">{t('split.beside')}</span>
+            <select className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
+              {order.map((id) => <option key={id} value={id}>{id === activeId ? t('split.besideActive', { name: nameOf(id) }) : nameOf(id)}</option>)}
+              <option value="">{t('split.whole')}</option>
+            </select>
+          </label>
+          <p className="sp-preview small" aria-live="polite">{preview}</p>
+        </>)}
         <div className="search"><Search size={15} aria-hidden /><input className="input" data-autofocus placeholder={t('split.search')} aria-label={t('split.search')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <div className="sp-pick-list" ref={list}>
+        <div className="sp-pick-list">
           {groups.length === 0 && <p className="muted small m0">{t('split.noMatch', { query: q })}</p>}
           {groups.map((g) => {
             const open = isOpen(g.key);
@@ -73,8 +87,10 @@ export function AgentPicker({ ids, onAdd, onRemove, onMove, onClose }: {
                     {g.items.map((a) => (
                       <li key={a.id}>
                         <Hex agent={a} size="sm" /><span className="grow">{a.name}{a.role === 'orchestrator' && <em>{t('role.orchestrator')}</em>}</span>
-                        {ids.includes(a.id) ? <span className="chip">{t('split.inView')}</span>
-                          : <button type="button" className="btn sm" data-add={a.id} aria-label={t('split.addName', { name: a.name })} onClick={() => add(a.id)}>{t('split.add')}</button>}
+                        {inView.has(a.id) ? (<>
+                          <span className="chip">{t('split.inView')}</span>
+                          <button type="button" className="btn sm" aria-label={t('split.goToName', { name: a.name })} onClick={() => onGo(a.id)}>{t('split.goTo')}</button>
+                        </>) : <button type="button" className="btn sm" aria-label={t('split.addName', { name: a.name })} onClick={() => onAdd(a.id, dir, order.length ? target || null : null)}>{t('split.add')}</button>}
                       </li>
                     ))}
                   </ul>

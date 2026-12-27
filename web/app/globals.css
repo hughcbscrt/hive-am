@@ -1909,9 +1909,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .bd-row-meta { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-small); white-space: nowrap; } .bd-row-meta span { min-width: 64px; text-align: right; }
 
 /* ---------- split view of the chat (components/chat/SplitView.tsx) ---------- */
-/* The area is the chat's column of .ws; panels share one row, equal width, never under 420 px (lib/splitRules.ts), no horizontal scroll. */
+/* The area is the chat's column of .ws. Panels tile it as a tree of rows and columns (lib/splitRules.ts) and always fill it; below 360 x 320 px a panel it scrolls. */
 .sp { display: flex; flex-direction: column; min-width: 0; height: var(--app-h, 100vh); overflow: hidden; background: var(--bg); }
-.sp > .banner { margin: 8px 12px 0; }
 .sp-strip { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .sp-strip > .btn { flex: none; }
 .sp-tabs { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 68px; overflow-y: auto; }
@@ -1924,27 +1923,48 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .sp-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-av { display: inline-flex; } .sp-av .hex { --s: 20px; } .sp-av .pip { --halo: var(--surface); top: -3px; right: -4px; }
 .sp-state { flex: none; font-size: var(--fs-small); font-weight: 500; color: var(--muted); white-space: nowrap; }
-.sp-panes { flex: 1; min-height: 0; display: flex; overflow: hidden; }
-.sp-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 1px 0 0 var(--line); }
-/* The separator is a shadow, not a border, so every panel gets exactly the same width. */
+/* The canvas is the area, or bigger (its minimum is set by SplitView from minSize); panels are absolute rectangles in percent of it. */
+.sp-panes { flex: 1; min-height: 0; overflow: auto; }
+.sp-canvas { position: relative; width: 100%; height: 100%; }
+/* The separators are inset shadows (left and top), not borders, so the shares are exact. `container-type` lets a narrow or low panel trim itself. */
+.sp-pane { position: absolute; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 1px 0 0 var(--line), inset 0 1px 0 var(--line); container-type: size; }
+/* While its More actions menu is open, a panel lets the menu out and sits above its neighbours. */
+.sp-pane:has(.menu-pop) { overflow: visible; z-index: var(--z-4); }
 /* The active panel: a 2 px honey border drawn above its content (so the header and the composer do not cover it) and a tinted header; aria-current says it too. */
 .sp-pane[aria-current='true']::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--honey); pointer-events: none; z-index: var(--z-3); }
-.sp-head { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: var(--fs-ui); }
+.sp-head { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: var(--fs-ui); }
 .sp-pane[aria-current='true'] .sp-head { background: var(--honey-soft); }
 .sp-pane[aria-current='true'] .sp-av .pip { --halo: var(--honey-soft); }
 .sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); }
-.sp-head .btn.icon { padding: 5px; }
-.sp-pane .thread { padding: 16px 14px 8px; }
+.sp-head .btn.icon { flex: none; min-width: 24px; min-height: 24px; padding: 5px; }
+.sp-head .menu { flex: none; }
+.sp-pane .thread { padding: 16px 14px 8px; overscroll-behavior: contain; }
 .sp-pane .thread:focus-visible { outline: 2px solid var(--honey); outline-offset: -4px; }
 .sp-pane .composer { padding: 8px 12px 12px; }
 .sp-pane .composer-meta { gap: 8px; }
-/* The gap is a margin of the child, not a padding of the panel: with `flex: 1 1 0` a padding adds to the panel's width and the empty one would end up wider. */
-.sp-skel .skel { flex: 1; margin: 12px; }
-.sp-slot { flex: 1; min-height: 0; margin: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed var(--line-strong); border-radius: var(--radius); background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; cursor: pointer; }
-.sp-slot:hover { background: var(--surface-2); color: var(--ink); }
+/* A narrow panel: the state text goes (the dot and the panel's name keep it, and the strip shows it), and so does the keys hint; the meter shrinks. */
+@container (max-width: 419px) {
+  .sp-head .sp-state, .sp-pane .cmp-keys { display: none; }
+  .sp-pane .ctx-bar { width: 56px; }
+}
+/* A low panel: the text box never takes the thread's room. */
+@container (max-height: 399px) { .sp-pane .composer-box textarea { max-height: min(200px, 28cqh); } }
+.sp-wait { flex: 1; min-height: 0; display: flex; }
+.sp-wait .skel, .sp-skel .skel { flex: 1; margin: 12px; }
+.sp-skel { display: flex; }
 .sp-empty { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; }
 .sp-pick { display: flex; flex-direction: column; gap: 12px; }
-.sp-pick section { display: flex; flex-direction: column; gap: 6px; }
+.sp-where { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.sp-where legend { width: 100%; margin-bottom: 6px; padding: 0; }
+/* The native radio stays in place (arrows and one Tab stop) but is drawn as a filled dot, so the choice does not rest on colour. */
+.sp-opt { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); font-size: var(--fs-ui); font-weight: 600; cursor: pointer; }
+.sp-opt input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.sp-opt:has(input:checked) { background: var(--honey-soft); border-color: var(--honey); }
+.sp-opt:has(input:focus-visible) { outline: 2px solid var(--honey); outline-offset: 2px; }
+.sp-dot { flex: none; width: 14px; height: 14px; border: 2px solid var(--ink-2); border-radius: 50%; }
+.sp-opt:has(input:checked) .sp-dot { border-color: var(--ink); background: radial-gradient(var(--ink) 0 3px, transparent 3.5px); }
+.sp-beside { display: flex; flex-direction: column; gap: 6px; }
+.sp-preview { margin: 0; color: var(--ink-2); }
 .sp-pick-list { max-height: 42vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
 .sp-pick-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .sp-pick-rows li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 4px 2px 22px; border-radius: 8px; font-size: var(--fs-ui); font-weight: 600; }
