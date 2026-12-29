@@ -46,6 +46,12 @@ function Kv({ rows }: { rows: [string, ReactNode][] }) {
   return <dl className="kv">{rows.filter(([, v]) => v !== undefined && v !== '' && v !== null).map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}</dl>;
 }
 
+/** The input of a call in the same box as its output, wrapping long lines. */
+function InputBox({ text }: { text: string }) {
+  const { t } = useI18n();
+  return <div className="tout tin"><div className="cmdhead"><span className="eyebrow">{t('tool.k.prompt')}</span><CopyBtn text={text} /></div><pre>{text}</pre></div>;
+}
+
 const base = (p: string) => p.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '');
 const join = (a: string, b: string) => (b ? `${a}: ${b}` : a);
 
@@ -145,13 +151,13 @@ function kind(tool: Tool): Kind {
   }
   // Claude Code's own Skill tool: which skill, and the request it was given as plain text.
   if (n === 'skill' && typeof input.skill === 'string') {
-    return { icon: <BookOpen size={14} />, label: tr('tool.skillRead'), summary: input.skill, pill: join(tr('tool.skillRead'), input.skill), body: input.args ? <Kv rows={[[tr('tool.k.prompt'), <span key="a" className="pre-wrap">{str(input.args)}</span>]]} /> : null };
+    return { icon: <BookOpen size={14} />, label: tr('tool.skillRead'), summary: input.skill, pill: join(tr('tool.skillRead'), input.skill), body: input.args ? <InputBox text={str(input.args)} /> : null };
   }
   const entries = Object.entries(input);
   return {
     icon: <Wrench size={14} />, label: mcp ? `${mcp[1]} · ${mcp[2]}` : raw, summary: entries.length ? str(entries[0][1]).slice(0, 100) : '',
-    // One row per field, so long text wraps instead of running off a JSON line; only nested values stay as JSON.
-    body: entries.length ? <Kv rows={entries.map(([k, v]) => [k, v !== null && typeof v === 'object' ? <pre key={k} className="codebox">{JSON.stringify(v, null, 2)}</pre> : <span key={k} className="pre-wrap">{String(v ?? '')}</span>] as [string, ReactNode])} /> : null,
+    // One "field: value" per line (nested values as indented JSON), so long text wraps instead of running off a JSON line.
+    body: entries.length ? <InputBox text={entries.map(([k, v]) => `${k}: ${v !== null && typeof v === 'object' ? JSON.stringify(v, null, 2) : String(v ?? '')}`).join('\n')} /> : null,
   };
 }
 
