@@ -145,7 +145,7 @@ function kind(tool: Tool): Kind {
   }
   // Claude Code's own Skill tool: which skill, and the request it was given as plain text.
   if (n === 'skill' && typeof input.skill === 'string') {
-    return { icon: <BookOpen size={14} />, label: tr('tool.skillRead'), summary: input.skill, pill: join(tr('tool.skillRead'), input.skill), body: <Kv rows={[[tr('tool.skillRead'), <code key="s">{input.skill}</code>], [tr('tool.k.prompt'), input.args ? <span key="a" className="pre-wrap">{str(input.args)}</span> : '']]} /> };
+    return { icon: <BookOpen size={14} />, label: tr('tool.skillRead'), summary: input.skill, pill: join(tr('tool.skillRead'), input.skill), body: input.args ? <Kv rows={[[tr('tool.k.prompt'), <span key="a" className="pre-wrap">{str(input.args)}</span>]]} /> : null };
   }
   const entries = Object.entries(input);
   return {
