@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tool calls no longer show raw JSON.** Claude Code's Skill tool and any other tool without its own view show their request in the same box as the output, one field per line, so long text wraps instead of being cut.
+
 ## [1.20.0] - 2026-12-27
 
 ### Changed
