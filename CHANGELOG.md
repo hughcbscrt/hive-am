@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-29
+
 ### Fixed
 
 - **Tool calls no longer show raw JSON.** Claude Code's Skill tool and any other tool without its own view show their request in the same box as the output, one field per line, so long text wraps instead of being cut.
@@ -429,7 +431,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - Complete documentation in English and Spanish.
 - npm package with the `hive-am` command.
 
-[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/hughcbscrt/hive-am/compare/v1.20.1...HEAD
+[1.20.1]: https://github.com/hughcbscrt/hive-am/compare/v1.20.0...v1.20.1
 [1.20.0]: https://github.com/hughcbscrt/hive-am/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/hughcbscrt/hive-am/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/hughcbscrt/hive-am/compare/v1.17.0...v1.18.0
