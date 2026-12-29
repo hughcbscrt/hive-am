@@ -143,10 +143,15 @@ function kind(tool: Tool): Kind {
       body: entries0(input) ? <Kv rows={Object.entries(input).filter(([k]) => k !== 'tabId').map(([k, v]) => [k, <span key={k} className="pre-wrap">{str(v)}</span>] as [string, ReactNode])} /> : null,
     };
   }
+  // Claude Code's own Skill tool: which skill, and the request it was given as plain text.
+  if (n === 'skill' && typeof input.skill === 'string') {
+    return { icon: <BookOpen size={14} />, label: tr('tool.skillRead'), summary: input.skill, pill: join(tr('tool.skillRead'), input.skill), body: <Kv rows={[[tr('tool.skillRead'), <code key="s">{input.skill}</code>], [tr('tool.k.prompt'), input.args ? <span key="a" className="pre-wrap">{str(input.args)}</span> : '']]} /> };
+  }
   const entries = Object.entries(input);
   return {
     icon: <Wrench size={14} />, label: mcp ? `${mcp[1]} · ${mcp[2]}` : raw, summary: entries.length ? str(entries[0][1]).slice(0, 100) : '',
-    body: entries.length ? <pre className="codebox">{JSON.stringify(input, null, 2)}</pre> : null,
+    // One row per field, so long text wraps instead of running off a JSON line; only nested values stay as JSON.
+    body: entries.length ? <Kv rows={entries.map(([k, v]) => [k, v !== null && typeof v === 'object' ? <pre key={k} className="codebox">{JSON.stringify(v, null, 2)}</pre> : <span key={k} className="pre-wrap">{String(v ?? '')}</span>] as [string, ReactNode])} /> : null,
   };
 }
 
