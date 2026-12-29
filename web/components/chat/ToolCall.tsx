@@ -49,7 +49,7 @@ function Kv({ rows }: { rows: [string, ReactNode][] }) {
 /** The input of a call in the same box as its output, wrapping long lines. */
 function InputBox({ text }: { text: string }) {
   const { t } = useI18n();
-  return <div className="tout tin"><div className="cmdhead"><span className="eyebrow">{t('tool.k.prompt')}</span><CopyBtn text={text} /></div><pre>{text}</pre></div>;
+  return <div className="tout"><div className="cmdhead"><span className="eyebrow">{t('tool.k.prompt')}</span><CopyBtn text={text} /></div><pre>{text}</pre></div>;
 }
 
 const base = (p: string) => p.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '');

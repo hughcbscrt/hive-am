@@ -437,7 +437,7 @@ button.nav { width: 100%; border: 0; background: none; font: inherit; font-weigh
 .tbody pre.cmd .prompt { color: var(--honey); user-select: none; }
 .tbody pre.codebox { background: var(--bg-deep); padding: 10px 12px; border-radius: 8px; margin: 0; }
 .tout .eyebrow { margin-bottom: 4px; }
-.tin pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; }
+.tbody .tout pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; }
 .tout pre { background: var(--bg-deep) !important; padding: 10px 12px !important; border-radius: 8px; margin: 0; }
 .kv { margin: 0; display: grid; gap: 4px; font-size: var(--fs-hint); } .kv > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; } .kv dt { color: var(--muted); } .kv dd { margin: 0; word-break: break-all; } .kv .pre-wrap, .pre-wrap { white-space: pre-wrap; word-break: break-word; }
 .diff { font-family: var(--font-mono); font-size: var(--fs-small); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
